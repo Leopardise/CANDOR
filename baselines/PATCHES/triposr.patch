@@ -1,0 +1,98 @@
+diff --git a/run.py b/run.py
+index 1150529..37f3420 100644
+--- a/run.py
++++ b/run.py
+@@ -6,12 +6,10 @@ import time
+ import numpy as np
+ import rembg
+ import torch
+-import xatlas
+ from PIL import Image
+ 
+ from tsr.system import TSR
+ from tsr.utils import remove_background, resize_foreground, save_video
+-from tsr.bake_texture import bake_texture
+ 
+ 
+ class Timer:
+@@ -175,6 +173,9 @@ for i, image in enumerate(images):
+ 
+     out_mesh_path = os.path.join(output_dir, str(i), f"mesh.{args.model_save_format}")
+     if args.bake_texture:
++        import xatlas
++        from tsr.bake_texture import bake_texture
++
+         out_texture_path = os.path.join(output_dir, str(i), "texture.png")
+ 
+         timer.start("Baking texture")
+diff --git a/tsr/models/isosurface.py b/tsr/models/isosurface.py
+index 076321b..ce74805 100644
+--- a/tsr/models/isosurface.py
++++ b/tsr/models/isosurface.py
+@@ -3,7 +3,24 @@ from typing import Callable, Optional, Tuple
+ import numpy as np
+ import torch
+ import torch.nn as nn
+-from torchmcubes import marching_cubes
++
++try:
++    from torchmcubes import marching_cubes as _torch_mcubes
++
++    def marching_cubes(level: torch.Tensor, threshold: float):
++        return _torch_mcubes(level, threshold)
++
++except ImportError:
++    # Official TripoSR prefers torchmcubes; skimage fallback when CUDA ext unavailable.
++    from skimage.measure import marching_cubes as _sk_mcubes
++
++    def marching_cubes(level: torch.Tensor, threshold: float):
++        vol = level.detach().cpu().numpy()
++        verts, faces, _, _ = _sk_mcubes(vol, level=threshold)
++        return (
++            torch.from_numpy(verts.astype(np.float32)),
++            torch.from_numpy(faces.astype(np.int64)),
++        )
+ 
+ 
+ class IsosurfaceHelper(nn.Module):
+diff --git a/tsr/models/tokenizers/image.py b/tsr/models/tokenizers/image.py
+index d4034b2..ef7b3cc 100644
+--- a/tsr/models/tokenizers/image.py
++++ b/tsr/models/tokenizers/image.py
+@@ -1,4 +1,6 @@
+ from dataclasses import dataclass
++import os
++from pathlib import Path
+ 
+ import torch
+ import torch.nn as nn
+@@ -18,13 +20,23 @@ class DINOSingleImageTokenizer(BaseModule):
+     cfg: Config
+ 
+     def configure(self) -> None:
++        repo = self.cfg.pretrained_model_name_or_path
++        # Prefer local config (campus proxy often breaks huggingface_hub HEAD).
++        local_cfg = (
++            Path(__file__).resolve().parents[3]
++            / "pretrained"
++            / "dino-vitb16"
++            / "config.json"
++        )
++        if os.path.isdir(repo) and os.path.isfile(os.path.join(repo, "config.json")):
++            config_path = os.path.join(repo, "config.json")
++        elif local_cfg.is_file():
++            config_path = str(local_cfg)
++        else:
++            config_path = hf_hub_download(repo_id=repo, filename="config.json")
++
+         self.model: ViTModel = ViTModel(
+-            ViTModel.config_class.from_pretrained(
+-                hf_hub_download(
+-                    repo_id=self.cfg.pretrained_model_name_or_path,
+-                    filename="config.json",
+-                )
+-            )
++            ViTModel.config_class.from_pretrained(config_path)
+         )
+ 
+         if self.cfg.enable_gradient_checkpointing:

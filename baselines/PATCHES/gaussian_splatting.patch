@@ -1,0 +1,6 @@
+diff --git a/submodules/simple-knn b/submodules/simple-knn
+--- a/submodules/simple-knn
++++ b/submodules/simple-knn
+@@ -1 +1 @@
+-Subproject commit 86710c2d4b46680c02301765dd79e465819c8f19
++Subproject commit 86710c2d4b46680c02301765dd79e465819c8f19-dirty
