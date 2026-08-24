@@ -1,0 +1,14 @@
+{
+  "method": "ours_contact_cert",
+  "scene": "eth3d_dino",
+  "certified_frac": 0.9328492919892495,
+  "n_cameras": 12,
+  "metrics_vs_gt": null,
+  "assets": {
+    "visual_mesh": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_dino/assets/visual_mesh.ply",
+    "collision_mesh": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_dino/assets/collision_mesh.ply",
+    "certified_surface": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_dino/assets/certified_surface.ply",
+    "certificate_colored": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_dino/assets/certificate_colored.ply",
+    "do_not_contact_cloud": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_dino/assets/do_not_contact_cloud.ply"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "resting": {
+    "pen_frac": 0.055,
+    "pen_mean": 0.05097185913357215,
+    "pen_max": 0.27553968917038785,
+    "plane_rms": 0.07061662589569505,
+    "tilt_deg": 3.250906103107088
+  },
+  "certified_frac": 0.9433809896212436,
+  "diag": 6.37094947694542,
+  "pred_support_plane": {
+    "plane_rms": 0.033666482760269706,
+    "tilt_deg": 2.7151016320494428
+  },
+  "support_certified_frac": 0.9409930353236797,
+  "meta": {
+    "support_quantile": 0.12,
+    "grasp_band": [
+      0.35,
+      0.65
+    ],
+    "normal_angle_deg_thresh": 20.0,
+    "chamfer_n": 20000,
+    "plane_fit_min_points": 50,
+    "gravity": [
+      0.0,
+      0.0,
+      -1.0
+    ]
+  }
+}

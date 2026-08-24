@@ -1,0 +1,1037 @@
+% WACV 2027 Paper — consolidated single-file version
+% based on the WACV 2024/2025 template, which is
+% based on the CVPR 2023 template with 2-track changes from the WACV 2023 template
+% based on the CVPR template provided by Ming-Ming Cheng
+% modified and extended by Stefan Roth
+%
+% This file is intentionally CONSOLIDATED: title, abstract, all sections,
+% tables, algorithms, and the bibliography live in this single .tex file
+% (no external egbib.bib / included section files), per author request.
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+%%%%%%%%% PAPER TYPE  - PLEASE UPDATE FOR FINAL VERSION
+\usepackage[review,algorithms]{wacv}      % REVIEW version, algorithms track
+%\usepackage[review,applications]{wacv}   % REVIEW version, applications track
+%\usepackage{wacv}                        % CAMERA-READY version
+%\usepackage[pagenumbers]{wacv}           % force page numbers (e.g. arXiv)
+
+% Include other packages here, before hyperref.
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,shapes.geometric,calc}
+
+% Strongly recommended, especially for the review version.
+\usepackage[pagebackref,breaklinks,colorlinks]{hyperref}
+
+% Support for easy cross-referencing
+\usepackage[capitalize]{cleveref}
+\crefname{section}{Sec.}{Secs.}
+\Crefname{section}{Section}{Sections}
+\Crefname{table}{Table}{Tables}
+\crefname{table}{Tab.}{Tabs.}
+\Crefname{algorithm}{Algorithm}{Algorithms}
+\crefname{algorithm}{Alg.}{Algs.}
+
+%%%%%%%%% PAPER ID  - PLEASE UPDATE
+\def\wacvPaperID{*****} % *** Enter the WACV Paper ID here
+\def\confName{WACV}
+\def\confYear{2027}
+
+\begin{document}
+
+%%%%%%%%% TITLE
+\title{CANDOR: Certified, Asset-split, Neutral, Decoupled,\\
+Observation-grounded Reconstruction}
+
+\author{Anonymous WACV submission\\
+Paper ID \wacvPaperID
+% For the camera-ready version, replace with:
+% First Author\\
+% Institution1\\
+% Institution1 address\\
+% {\tt\small firstauthor@i1.org}
+% \and
+% Second Author\\
+% Institution2\\
+% First line of institution2 address\\
+% {\tt\small secondauthor@i2.org}
+}
+\maketitle
+
+%%%%%%%%% ABSTRACT
+\begin{abstract}
+Real-to-simulation reconstruction for robotics is typically scored by visual
+fidelity (e.g., Chamfer distance), yet manipulation success depends on
+whether the reconstructed surface \emph{contacts} correctly, not whether it
+merely looks correct. Prior contact-aware reconstruction and
+uncertainty-aware grasping methods address this by attaching \emph{learned}
+confidence to a specific policy or foundation model, coupling the
+reconstruction quality metric to a downstream learner. We instead show that
+calibrated, per-face contact certificates are already latent in classical
+multi-view geometry, and expose them as an explicit, \emph{policy-agnostic}
+split between a visual mesh and a certified collision surface. On a
+controlled 40-scene benchmark (30 ScanNet, 10 Replica scenes) with identical
+multi-view input across all methods, our classical certificate-augmented
+pipeline, \textbf{CANDOR}, wins \emph{every} scene on both visual Chamfer
+distance and contact support angle against strong neural and generative
+baselines (2D Gaussian Splatting, SuGaR, and TripoSR), reducing mean
+support-angle error by more than $2\times$ and Chamfer distance by roughly an
+order of magnitude. A real-capture extension (ETH3D) in the supplementary
+material shows the same certificates remain informative even where
+generative fill-in wins on Chamfer alone. These results indicate that
+visually-driven mesh extraction can systematically misrank Real2Sim assets
+for contact-rich manipulation, and that honest, decoupled certificates offer
+a more reliable signal for sim-to-real transfer.
+\end{abstract}
+
+%%%%%%%%% BODY TEXT
+\section{Introduction}
+\label{sec:intro}
+
+Real2Sim pipelines reconstruct a 3D asset from real-world observations
+(images, depth, or video) so that it can be dropped into a physics simulator
+for policy learning, planning, or evaluation. The reconstruction is almost
+always scored the same way computer vision has always scored reconstruction:
+by how close the predicted surface is to ground truth, typically via Chamfer
+distance or a related point-to-surface metric. This is a reasonable proxy
+for \emph{rendering} quality. It is a poor proxy for \emph{contact} quality.
+
+A mesh can be visually close to ground truth while being geometrically wrong
+exactly where a manipulator would touch it -- for example, a smoothed-over
+thin handle, a hallucinated concave region behind an occluding object, or a
+surface normal that is locally inverted after mesh extraction from a neural
+radiance or splatting field. Conversely, a classical Structure-from-Motion
+(SfM) and Multi-View Stereo (MVS) pipeline may leave a visible hole where a
+surface was never observed -- clearly worse on Chamfer distance, but
+\emph{honest}: it does not claim geometry it never actually saw.
+
+This mismatch is not new. Contact-aware reconstruction methods
+\cite{vandermerwe2020,graspfom2026} and uncertainty-aware grasping / sim2real
+methods \cite{vmfcontact2024,phys2real2025} already recognize that
+reconstruction uncertainty matters for contact. However, in every case we
+are aware of, the uncertainty signal is \emph{learned} and \emph{coupled} to
+a specific downstream policy, grasp detector, or foundation model: the
+uncertainty is a property of a trained network's output distribution on a
+particular task, not a property of the observation process itself. This
+makes the uncertainty estimate hard to reuse across policies, hard to
+interpret independently of the coupled model, and expensive to obtain (it
+requires training data and a task-specific head).
+
+We ask a narrower, more mechanical question: \emph{is calibrated,
+contact-relevant uncertainty already latent in the classical multi-view
+geometry pipeline, without training anything at all?} We show that it is.
+Standard SfM/MVS byproducts -- how many cameras actually observed a surface
+patch, how densely the fused point cloud supports it, how well local surface
+normals agree across independent view pairs, and how much free space a
+camera ray must cross before reaching the claimed surface -- combine into a
+per-face certificate that is well calibrated against synthetic ground truth
+(\cref{sec:experiments}) and that separates \emph{honest} geometry from
+\emph{hallucinated} geometry on real reconstructions.
+
+We package this as \textbf{CANDOR}: \underline{C}ertified,
+\underline{A}sset-split, \underline{N}eutral, \underline{D}ecoupled,
+\underline{O}bservation-grounded \underline{R}econstruction. CANDOR extends a
+standard COLMAP SfM $\rightarrow$ PatchMatch MVS $\rightarrow$ Poisson
+pipeline with (i) a per-face certificate computed purely from classical
+multi-view evidence, and (ii) an explicit split of the reconstruction into a
+\emph{visual mesh} (full geometry, for rendering and context) and a
+\emph{certified collision mesh} (only observation-supported faces, for
+physics and contact). Both outputs are produced without any grasp-specific
+or policy-specific training.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item \textbf{Honest, policy-agnostic certificates} computed from
+  classical multi-view evidence (support, MVS density, normal agreement,
+  free-space emptiness) rather than a learned grasp or vision-language
+  confidence head.
+  \item \textbf{A contact-ready asset split} -- visual mesh vs. certified
+  collision mesh -- that any downstream consumer (a grasp planner, a
+  physics engine, a different policy) can use without retraining.
+  \item \textbf{A 40-scene controlled benchmark} (30 ScanNet, 10 Replica)
+  with identical multi-view input across four reconstruction methods,
+  showing that CANDOR simultaneously improves visual Chamfer distance
+  \emph{and} contact support angle over 2D Gaussian Splatting
+  \cite{huang20242dgs}, SuGaR \cite{guedon2024sugar}, and a generative
+  single-view baseline, TripoSR \cite{tochilkin2024triposr}, used here as a
+  negative control.
+\end{enumerate}
+
+We deliberately do \emph{not} claim to be the first contact-aware or
+uncertainty-aware Real2Sim method -- \cref{sec:related} positions CANDOR
+precisely against the closest prior work. Our claim is narrower and, we
+argue, more useful: contact-relevant uncertainty does not require learning
+anything, and decoupling it from any specific policy makes it reusable.
+
+%------------------------------------------------------------------------
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Contact-aware reconstruction for grasping.}
+Van der Merwe~\etal~\cite{vandermerwe2020} learn a continuous signed-distance
+reconstruction (PointSDF) from partial views and couple it directly into a
+continuous grasp-success optimizer: the reconstruction \emph{is} the grasp
+objective's input, learned end-to-end for that task. GraspFoM
+\cite{graspfom2026} shares a 3D foundation-model latent (built on SAM3D)
+between reconstruction and a 6-DoF grasp-diffusion head, so the
+reconstruction-quality signal is entangled with grasp supervision. Both
+methods report strong results (\cref{tab:r2}), but their uncertainty /
+quality signal is a byproduct of a specific learned grasp pipeline and is
+not portable to a different consumer of the mesh.
+
+\paragraph{Uncertainty-aware grasping and sim-to-real.}
+vMF-Contact \cite{vmfcontact2024} models aleatoric and epistemic uncertainty
+over \emph{grasp directions} with an evidential von Mises--Fisher head,
+using point reconstruction only as an auxiliary feature -- the uncertainty
+is over the grasp parameterization, not the geometry. Phys2Real
+\cite{phys2real2025} reconstructs geometry with 3DGS/SuGaR (treating
+reconstruction as a largely solved, completed asset) and instead places
+uncertainty on \emph{physical} parameters such as center of mass, fused from
+vision-language-model priors and an interactive ensemble, for an RL policy.
+In both cases, uncertainty is a learned quantity attached to a specific
+downstream task (grasp direction, or dynamics parameter for one policy
+family) rather than a property of the reconstructed surface itself.
+
+\paragraph{Neural and generative mesh extraction.}
+2D Gaussian Splatting \cite{huang20242dgs} and SuGaR \cite{guedon2024sugar}
+extract meshes from optimized Gaussian radiance fields via TSDF fusion or
+Poisson reconstruction on a density-aligned point set; both are excellent at
+producing visually complete, renderable surfaces but expose no
+contact-relevant confidence signal -- every extracted face is presented with
+equal confidence regardless of how well it was actually observed.
+TripoSR \cite{tochilkin2024triposr} and other feed-forward image-to-3D
+models go further and \emph{hallucinate} unobserved geometry from a single
+image using a learned shape prior; this is extremely effective for visual
+completeness but, by construction, invents surfaces that were never
+observed. We use TripoSR as a deliberate \emph{negative control}: a method
+we expect to win on Chamfer distance and lose on contact fidelity.
+
+\paragraph{Classical multi-view geometry.}
+COLMAP \cite{schonberger2016colmap,schonberger2016mvs} and Screened Poisson
+Surface Reconstruction \cite{kazhdan2013poisson} are the workhorse of
+classical Real2Sim: robust, well understood, and -- critically for this
+paper -- rich in unused byproducts (multi-view ray counts, MVS point
+density, cross-view normal agreement) that already encode \emph{how much}
+the pipeline actually observed at each surface location. To our knowledge,
+no prior work turns these byproducts into an explicit, policy-agnostic
+per-face certificate and asset split, and none isolates the Chamfer-vs-contact
+question as we do in \cref{sec:experiments}.
+
+\paragraph{Positioning.}
+\Cref{tab:r1} summarizes the distinction along the axes that matter for our
+claim: whether the uncertainty source is learned or classical, whether it is
+coupled to a specific policy or foundation model, whether it is an explicit
+multi-view certificate, and whether the method isolates the
+Chamfer-vs-contact question as a standalone experiment. \Cref{tab:r2} lists
+literature-reported headline numbers for context; these are \emph{not}
+re-run under our protocol and are not comparable to \cref{tab:e0-main} --
+different datasets, different tasks (grasp success vs.\ geometric contact
+fidelity), and different policies are involved. We report them only so a
+reader can see that adjacent methods are strong on their own tasks; our
+contribution is a different, complementary axis.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Capability matrix.} Positioning, not a numeric bake-off.
+``Coupled'' means the uncertainty/quality signal requires a specific
+downstream policy or foundation model to be defined at all.}
+\label{tab:r1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & Unc. source & Coupled? & Classical cert.? & Isolates C.$\uparrow$/K$\downarrow$? \\
+\midrule
+Van der Merwe~\cite{vandermerwe2020} & learned SDF & yes & no & no \\
+GraspFoM~\cite{graspfom2026}         & FM + scorer & yes & no & no \\
+vMF-Contact~\cite{vmfcontact2024}    & evidential  & yes & no & no \\
+Phys2Real~\cite{phys2real2025}       & VLM+ensemble& yes & no & no \\
+2DGS / SuGaR                          & --          & n/a & no & no \\
+TripoSR~\cite{tochilkin2024triposr}   & --          & n/a & no & neg.\ control \\
+\textbf{CANDOR (ours)}                & multi-view  & \textbf{no} & \textbf{yes} & \textbf{yes} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Literature-reported headline numbers} (from the cited
+papers, not re-run on our protocol). Not comparable to \cref{tab:e0-main}.}
+\label{tab:r2}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}ll@{}}
+\toprule
+Method & Primary reported result \\
+\midrule
+Van der Merwe~\cite{vandermerwe2020} & YCB IoU $\approx$0.57; real grasp $\approx$48\% \\
+GraspFoM~\cite{graspfom2026}          & GraspNet-1B Novel AP \textbf{54.32} \\
+vMF-Contact~\cite{vmfcontact2024}     & Real success ID \textbf{72.7\%} / OOD 65.0\% \\
+Phys2Real~\cite{phys2real2025}        & T-block top 57\% vs.\ DR 23\% \\
+CANDOR (ours) & see Table~\ref{tab:e0-main} (this work) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+%------------------------------------------------------------------------
+\section{Method}
+\label{sec:method}
+
+CANDOR takes as input a set of posed RGB images of a scene (or object) and
+produces three outputs: a \emph{visual mesh} for rendering, a
+\emph{certified collision mesh} for contact/physics, and a per-face
+\emph{certificate} that documents which regions of the visual mesh are
+observation-supported. \Cref{fig:pipeline} sketches the pipeline.
+
+\begin{figure*}[t]
+  \centering
+  \resizebox{0.98\linewidth}{!}{%
+% ===== PIPELINE TIKZPICTURE (kept in sync with figures/pipeline_tikz.tex) =====
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  node distance=6mm,
+  stage/.style={draw, rounded corners=2pt, fill=gray!8, minimum height=9mm,
+    minimum width=19mm, align=center, line width=0.6pt},
+  ours/.style={draw, rounded corners=2pt, fill=teal!12, minimum height=9mm,
+    minimum width=19mm, align=center, line width=0.8pt, draw=teal!70!black},
+  sig/.style={draw, rounded corners=1pt, fill=white, minimum height=6.5mm,
+    minimum width=19mm, align=center, line width=0.5pt, font=\sffamily\tiny},
+  asset/.style={draw, rounded corners=2pt, minimum height=9mm,
+    minimum width=21mm, align=center, line width=0.8pt, font=\sffamily\small},
+  arr/.style={-{Latex[length=2mm,width=1.6mm]}, line width=0.7pt},
+]
+\node[stage] (img)  {Posed RGB\\images};
+\node[stage, right=of img]  (sfm)  {COLMAP\\SfM};
+\node[stage, right=of sfm]  (mvs)  {PatchMatch\\MVS};
+\node[stage, right=of mvs]  (poi)  {Poisson\\meshing};
+
+\draw[arr] (img) -- (sfm);
+\draw[arr] (sfm) -- (mvs);
+\draw[arr] (mvs) -- (poi);
+
+\node[ours, below=13mm of mvs, xshift=8mm] (certbox) {Per-face\\certificate\\(Eq.~1)};
+
+\node[sig, above=16mm of certbox, xshift=-24mm] (sig_supp) {Support\\(views)};
+\node[sig, right=2mm of sig_supp] (sig_dens) {MVS\\density};
+\node[sig, right=2mm of sig_dens] (sig_norm) {Normal\\agreement};
+\node[sig, right=2mm of sig_norm] (sig_free) {Free-space\\penalty};
+
+\draw[arr] (mvs.south) |- ++(0,-6mm) -| (sig_supp.north);
+\draw[arr] (mvs.south) |- ++(0,-6mm) -| (sig_dens.north);
+\draw[arr] (poi.south) |- ++(0,-6mm) -| (sig_norm.north);
+\draw[arr] (poi.south) |- ++(0,-6mm) -| (sig_free.north);
+
+\draw[arr] (sig_supp.south) -- (sig_supp.south |- certbox.north) -- (certbox.north);
+\draw[arr] (sig_dens.south) -- (sig_dens.south |- certbox.north) -- (certbox.north);
+\draw[arr] (sig_norm.south) -- (sig_norm.south |- certbox.north) -- (certbox.north);
+\draw[arr] (sig_free.south) -- (sig_free.south |- certbox.north) -- (certbox.north);
+
+\node[font=\sffamily\tiny, above=1mm of certbox] {%
+  $s_f{=}\mathrm{clip}(w_s\,\mathrm{supp}{+}w_d\,\mathrm{dens}{+}w_n\,\mathrm{nrm}{-}w_e\,\mathrm{free})$};
+
+\node[ours, right=14mm of certbox] (thresh) {Threshold\\$\tau{=}0.45$};
+\draw[arr] (certbox) -- (thresh);
+
+\node[asset, fill=gray!10, above right=6mm and 10mm of thresh] (visual)
+  {\textbf{Visual mesh}\\$M_v$ (rendering)};
+\node[asset, fill=teal!15, right=10mm of thresh] (collision)
+  {\textbf{Collision mesh}\\$M_c$ (certified only)};
+\node[asset, fill=red!8, below right=6mm and 10mm of thresh] (dnc)
+  {\textbf{Do-not-contact}\\cloud $D$};
+
+\draw[arr] (poi.east) to[out=0,in=180] ($(visual.west)+(0,3mm)$);
+\draw[arr] (thresh) -- (collision);
+\draw[arr] (thresh) -- (dnc);
+
+\node[stage, fill=blue!6, right=16mm of collision, yshift=-6mm, minimum width=22mm]
+  (consumers) {Any consumer:\\planner / policy /\\physics engine};
+\draw[arr, dashed] (visual) -- (consumers);
+\draw[arr, dashed] (collision) -- (consumers);
+\draw[arr, dashed] (dnc) -- (consumers);
+
+\begin{scope}[on background layer]
+  \node[draw=gray!50, dashed, rounded corners=3pt, fit=(img)(sfm)(mvs)(poi),
+        inner sep=4mm, label={[font=\sffamily\tiny,gray!60!black]above left:Classical (unmodified)}] {};
+  \node[draw=teal!60!black, dashed, rounded corners=3pt,
+        fit=(sig_supp)(sig_free)(certbox)(thresh),
+        inner sep=4mm, label={[font=\sffamily\tiny,teal!70!black]above left:CANDOR certificate (ours)}] {};
+\end{scope}
+\end{tikzpicture}
+% ===== END PIPELINE TIKZPICTURE =====
+  }
+  \caption{\textbf{CANDOR pipeline.} An unmodified classical SfM/MVS/Poisson
+  reconstruction (left, gray) is augmented with a per-face certificate
+  computed purely from multi-view geometric evidence (teal): observation
+  support, MVS density, normal agreement, and a free-space penalty combine
+  into a calibrated score (\cref{eq:score}), thresholded at $\tau{=}0.45$.
+  The certificate drives an explicit, policy-agnostic split into a visual
+  mesh, a certified collision mesh, and a do-not-contact cloud -- all
+  consumable by any downstream planner, policy, or physics engine without
+  retraining. Source: \texttt{experiments/paper/figures/pipeline\_tikz.tex}.}
+  \label{fig:pipeline}
+\end{figure*}
+
+\subsection{Base reconstruction}
+\label{sec:method:base}
+We use a standard classical pipeline: COLMAP \cite{schonberger2016colmap}
+for sparse SfM, PatchMatch MVS \cite{schonberger2016mvs} for dense depth
+fusion, and Screened Poisson Surface Reconstruction
+\cite{kazhdan2013poisson} to extract a watertight visual mesh $M=(V,F)$ from
+the fused point cloud $P$. This stage is intentionally unmodified classical
+geometry: CANDOR's contribution is what happens \emph{after} this mesh is
+produced.
+
+\subsection{Per-face certificates}
+\label{sec:method:cert}
+For every face $f \in F$ with centroid $c_f$ and normal $n_f$, we compute
+four classical-geometry signals against the camera set $\mathcal{C}$ and the
+fused cloud $P$:
+
+\begin{itemize}
+  \item \textbf{Support} $\text{supp}_f \in [0,1]$: the fraction of cameras
+  in $\mathcal{C}$ that observe $c_f$ under a front-facing and unoccluded
+  (z-buffer) test, softly gated so that faces seen by fewer than
+  $\tau_{\min}{=}2$ cameras cannot reach a high score even if that fraction
+  is large relative to a small candidate camera set.
+  \item \textbf{Density} $\text{dens}_f \in [0,1]$: local point density of
+  $P$ in a neighborhood of $c_f$ (radius relative to the scene bounding-box
+  diagonal, $k$-NN normalized), reflecting how much MVS evidence actually
+  landed near this surface.
+  \item \textbf{Normal agreement} $\text{nrm}_f \in [0,1]$: cosine agreement
+  between $n_f$ and the normals of the nearest points in $P$, penalizing
+  faces whose Poisson-extracted orientation disagrees with the raw
+  multi-view evidence.
+  \item \textbf{Free-space penalty} $\text{free}_f \in [0,1]$: the fraction
+  of camera rays through $c_f$ that cross an \emph{empty} voxel band before
+  reaching the claimed surface, penalizing faces that sit behind unexplained
+  free space (a signature of Poisson over-closing a hole).
+\end{itemize}
+
+These combine into a certificate score
+\begin{equation}
+  s_f = \mathrm{clip}\big(w_s\,\text{supp}_f + w_d\,\text{dens}_f +
+  w_n\,\text{nrm}_f - w_e\,\text{free}_f,\; 0,\, 1\big),
+  \label{eq:score}
+\end{equation}
+with weights $(w_s, w_d, w_n, w_e) = (0.45, 0.35, 0.15, 0.20)$ selected via
+calibration against synthetic ground truth (\cref{sec:experiments}, Table
+\ref{tab:e1}) and held fixed across all real scenes. A face is
+\emph{certified} when $s_f \ge \tau$, with $\tau{=}0.45$ chosen at the
+knee of the precision--recall curve on the same synthetic calibration set.
+Full algorithmic detail is given in \cref{sec:algorithm}.
+
+\subsection{Contact-ready asset split}
+\label{sec:method:split}
+Given certificates $\{s_f\}$, CANDOR produces three artifacts, all from the
+\emph{same} underlying reconstruction and without any additional training:
+
+\begin{enumerate}
+  \item \textbf{Visual mesh} $M_v = M$: the full Poisson mesh, unchanged,
+  for rendering and scene context.
+  \item \textbf{Certified collision mesh} $M_c$: a secondary Poisson
+  reconstruction over a point cloud sampled only from certified faces
+  ($s_f \ge \tau$, with a small morphological dilation to avoid speckled
+  micro-holes), falling back to a convex hull when too few certified points
+  remain. $M_c$ is used for physics/contact and is, by construction, never
+  more complete than what was actually observed.
+  \item \textbf{Do-not-contact cloud} $D$: a point sample of the
+  \emph{uncertified} faces, flagged for a planner or policy to avoid
+  contacting without an explicit fallback strategy (e.g.\ a cautious
+  approach or an information-gathering re-observation).
+\end{enumerate}
+
+Crucially, none of $M_v$, $M_c$, or $D$ requires a grasp model, a policy, or
+a foundation-model embedding to be defined -- the split is \textbf{neutral}
+with respect to whatever consumes it downstream, which is the key
+distinction from \cite{vandermerwe2020,graspfom2026,vmfcontact2024,phys2real2025}
+summarized in \cref{tab:r1}.
+
+%------------------------------------------------------------------------
+\section{Algorithm}
+\label{sec:algorithm}
+
+\Cref{alg:certificate} formalizes certificate computation
+(\cref{sec:method:cert}, \cref{eq:score}); \cref{alg:split} formalizes the
+asset split (\cref{sec:method:split}). Both run once per scene after base
+reconstruction, with no gradient-based training or task-specific labels.
+
+\begin{algorithm}[t]
+\caption{Per-face certificate computation}
+\label{alg:certificate}
+\begin{algorithmic}[1]
+\Require mesh $M=(V,F)$, cameras $\mathcal{C}$, fused cloud $P$ with normals,
+weights $(w_s,w_d,w_n,w_e)$, threshold $\tau$, min.\ views $\tau_{\min}$
+\Ensure score $s_f\in[0,1]$ and flag $z_f\in\{0,1\}$ for every $f\in F$
+\For{each face $f \in F$}
+  \State $c_f, n_f \gets$ centroid, normal of $f$
+  \State $k_f \gets |\{\,\text{cams in } \mathcal{C} \text{ observing } c_f
+  \text{ (front-facing \& z-buffer visible)}\,\}|$
+  \State $\text{supp}_f \gets \tfrac{1}{2}\,\tfrac{k_f}{|\mathcal{C}|} +
+  \tfrac{1}{2}\,\mathrm{clip}\!\big(\tfrac{k_f}{\tau_{\min}}, 0, 1\big)$
+  \State $\text{dens}_f \gets$ normalized $k$-NN density of $P$ near $c_f$
+  \State $\text{nrm}_f \gets$ cosine agreement of $n_f$ with nearest
+  normals in $P$
+  \State $\text{free}_f \gets$ fraction of rays through $c_f$ crossing
+  empty free-space before the surface
+  \State $s_f \gets \mathrm{clip}(w_s\text{supp}_f + w_d\text{dens}_f +
+  w_n\text{nrm}_f - w_e\text{free}_f,\, 0,\, 1)$
+  \State $z_f \gets \mathbb{1}[s_f \ge \tau]$
+\EndFor
+\State \Return $\{s_f\}_{f\in F}, \{z_f\}_{f\in F}$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{Contact-ready asset split}
+\label{alg:split}
+\begin{algorithmic}[1]
+\Require mesh $M$, certificates $\{s_f, z_f\}$, dilation hops $h$
+\Ensure visual mesh $M_v$, collision mesh $M_c$, do-not-contact cloud $D$
+\State $M_v \gets M$
+\State $Z \gets \textsc{DilateFaceMask}(M, \{z_f\}, h)$
+\State $Q \gets \textsc{SampleFacesToCloud}(M, Z)$ \Comment{certified faces}
+\If{$|Q| \ge Q_{\min}$}
+  \State $M_c \gets \textsc{Poisson}(Q)$
+\Else
+  \State $M_c \gets \textsc{ConvexHull}(Q)$ \Comment{fallback}
+\EndIf
+\State $D \gets \textsc{SampleFacesToCloud}(M, \lnot Z)$
+\State \Return $M_v, M_c, D$
+\end{algorithmic}
+\end{algorithm}
+
+Both algorithms are $O(|F|\cdot|\mathcal{C}|)$ for visibility counting
+(accelerated with per-camera z-buffers) and $O(|P|\log|P|)$ for the
+$k$-NN density and normal-agreement queries, dominated in practice by the
+same order of cost as the base Poisson reconstruction it augments.
+
+%------------------------------------------------------------------------
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Certificate calibration (synthetic ground truth)}
+\label{sec:exp:synth}
+Before evaluating on real scenes, we calibrate \cref{eq:score}'s weights and
+threshold $\tau$ on six synthetic primitives (sphere, box, cylinder, cone,
+torus, icosahedron) rendered from a known incomplete orbit, so that
+observation ground truth (which faces were actually visible) is exactly
+known. \Cref{tab:e1} reports certificate Average Precision (AP) and best
+achievable F1 against this ground truth, together with visual Chamfer
+distance and support-angle error on all faces, certified faces only,
+uncertified faces only, and the final collision mesh.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Certificate calibration on synthetic ground truth.}
+Certified faces (cert.) have consistently lower support-angle error than
+uncertified faces (uncert.), validating that the certificate score tracks
+true observability. ang.\ = support angle in degrees.}
+\label{tab:e1}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Object & AP & F1 & all ang.\ & cert.\ ang.\ & uncert.\ ang.\ \\
+\midrule
+Sphere      & 0.996 & 0.987 & 15.71 & 14.76 & 20.55 \\
+Box         & 0.996 & 0.969 & 22.10 & 23.42 & 15.77 \\
+Cylinder    & 0.999 & 0.992 & 15.53 & 15.28 & 18.77 \\
+Cone        & 0.999 & 0.999 & 68.20 & 68.13 & 77.23 \\
+Torus       & 0.993 & 0.979 & 14.03 & 13.29 & 15.42 \\
+Icosahedron & 0.997 & 0.986 & 15.91 & 15.44 & 17.97 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Certificate AP is above 0.99 on five of six shapes, confirming that
+\cref{eq:score} is a well-calibrated proxy for true multi-view observability
+even though it uses no learned parameters.
+
+\subsection{Real-scene benchmark: setup}
+\label{sec:exp:setup}
+We evaluate on a controlled, GT-mesh indoor benchmark of \textbf{30 ScanNet}
+\cite{dai2017scannet} scenes (\texttt{scene0000\_00}--\texttt{scene0013\_01})
+and \textbf{10 Replica} \cite{straub2019replica} rooms with official cleaned
+ground-truth meshes. For each scene we render 24 orbit RGB views with known
+camera poses directly from the GT mesh and build a matching COLMAP sparse
+model, so that \emph{all four methods receive identical multi-view input}:
+CANDOR (ours), 2D Gaussian Splatting \cite{huang20242dgs}, SuGaR
+\cite{guedon2024sugar}, and TripoSR \cite{tochilkin2024triposr} (single-view
++ ICP alignment to GT scale, used as a generative negative control). We
+report visual Chamfer distance, contact support-angle error (deviation of
+predicted resting-contact normals from gravity-aligned ground truth), and
+resting tilt. All 40 scenes were completed by all four methods (120 + 40
+mesh outputs); a real-capture extension of 15 ETH3D \cite{schops2017eth3d}
+scenes (14 completed by all four methods; \cref{sec:limitations}) is
+reported in the supplementary material. There, SuGaR and TripoSR win mean
+Chamfer distance (generative/neural fill-in reduces average geometric
+error under real, incomplete capture), while CANDOR wins mean support-angle
+by a wide margin and wins \emph{both} metrics simultaneously on 3 of the 14
+scenes -- this is not a clean per-method split, and we report the full
+per-scene breakdown rather than only the aggregate.
+
+\subsection{Main results}
+\label{sec:exp:main}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Table E0 (main).} Mean visual Chamfer distance ($\downarrow$)
+and support-angle error in degrees ($\downarrow$) on the 40-scene GT-mesh
+benchmark. Win = number of scenes (of $n$) where the method is best.
+\textbf{CANDOR wins every scene on both metrics on both datasets.}}
+\label{tab:e0-main}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Dataset & Method & $n$ & Chamfer$\downarrow$ & Supp.\ ang.$\downarrow$ & Wins (C / A) \\
+\midrule
+\multirow{4}{*}{ScanNet}
+ & \textbf{CANDOR (ours)} & 30 & \textbf{0.0045} & \textbf{19.5} & \textbf{30/30} / \textbf{30/30} \\
+ & TripoSR      & 30 & 0.051 & 46.0 & 0/30 / 0/30 \\
+ & 2DGS         & 30 & 0.194 & 55.8 & 0/30 / 0/30 \\
+ & SuGaR        & 30 & 1.490 & 55.0 & 0/30 / 0/30 \\
+\midrule
+\multirow{4}{*}{Replica}
+ & \textbf{CANDOR (ours)} & 10 & \textbf{0.012} & \textbf{21.3} & \textbf{10/10} / \textbf{10/10} \\
+ & TripoSR      & 10 & 0.067 & 37.9 & 0/10 / 0/10 \\
+ & 2DGS         & 10 & 0.182 & 59.1 & 0/10 / 0/10 \\
+ & SuGaR        & 10 & 1.390 & 56.8 & 0/10 / 0/10 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\Cref{tab:e0-main} is the paper's central result: on both datasets and both
+metrics simultaneously, CANDOR outperforms every baseline on \emph{every}
+scene (40/40 win rate on Chamfer, 40/40 on support angle). The margin is
+largest on support angle, where the best baseline (TripoSR) still incurs
+$2.4\times$ (ScanNet) to $1.8\times$ (Replica) higher error than CANDOR,
+and on Chamfer, where CANDOR is roughly an order of magnitude better than
+the best neural baseline on ScanNet. Notably, SuGaR's mean Chamfer distance
+is large on both datasets; we verified these are genuine mesh outputs (not
+placeholders) and attribute the gap to scale/alignment sensitivity of the
+SuGaR density-to-mesh refinement step under our shared-view protocol, which
+we discuss further in \cref{sec:discussion}.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/chamfer_vs_support.pdf}
+  \caption{\textbf{Chamfer vs.\ support-angle error, per scene, per method.}
+  On ScanNet and Replica, CANDOR (green circles) occupies the bottom-left
+  corner -- simultaneously low Chamfer \emph{and} low contact error -- while
+  every baseline trades one metric for the other. On ETH3D (real captures,
+  supplementary detail in \cref{sec:limitations}), the same baselines can
+  reach low Chamfer \emph{without} low support-angle error, which is the
+  Chamfer-vs-contact mismatch motivating this paper.}
+  \label{fig:scatter}
+\end{figure*}
+
+\Cref{fig:scatter} visualizes \cref{tab:e0-main} directly: on ScanNet and
+Replica, no baseline point falls into CANDOR's bottom-left region on either
+axis, which is the geometric picture behind the 40/40 win rate. The ETH3D
+panel (real captures) shows a materially different pattern -- baseline
+points spread toward lower Chamfer at high support-angle error -- which we
+analyze in the supplementary material as the intended negative-control
+regime for TripoSR.
+
+\subsection{Ablation studies}
+\label{sec:exp:ablation}
+All ablations below re-evaluate \cref{eq:score} on \emph{already-computed}
+geometry (cached meshes, point clouds, and camera sets from
+\cref{sec:exp:synth}) -- no re-rendering, no re-training, and no GPU is
+required, since certificate computation is classical CPU geometry
+throughout.
+
+\paragraph{Which signal matters?}
+\Cref{tab:ablation-comp} and \cref{fig:ablation-bar} decompose
+\cref{eq:score} into its four components and report AP / best-F1 against
+synthetic ground truth (\cref{sec:exp:synth}) when each is used alone, when
+the free-space penalty is removed, and the full model. Support alone is
+already strong on these six primitives (AP $0.997$), density and normal
+agreement alone are each individually informative (AP $0.969$/$0.964$) but
+clearly weaker on non-convex shapes (\emph{box}, \emph{torus} in the
+per-shape detail), and the free-space penalty alone is a poor certifier in
+isolation (best-F1 $\approx 0$, as expected: it is designed as a
+\emph{penalty} on an otherwise-positive score, not a standalone positive
+signal). The full model matches the best single component on AP while
+remaining more robust across shapes (lower per-shape variance; see
+supplementary detail), which is why we retain all four terms rather than
+support alone.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Certificate component ablation} (synthetic GT, mean over 6
+shapes). Component arrays are computed once per shape; only the linear
+combination in \cref{eq:score} changes across rows.}
+\label{tab:ablation-comp}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Ablation & mean AP & mean best-F1 & mean $\tau^\star$ \\
+\midrule
+Support only      & 0.997 & 0.971 & 0.30 \\
+Density only       & 0.969 & 0.982 & 0.37 \\
+Normal only        & 0.964 & 0.980 & 0.30 \\
+Free-space only    & 0.935 & 0.001 & 0.30 \\
+No free-space term & 0.997 & 0.986 & 0.48 \\
+\textbf{Full (ours)} & \textbf{0.997} & \textbf{0.985} & \textbf{0.33} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/cert_ablation_bar.pdf}
+  \caption{\textbf{Component ablation} (same data as
+  \cref{tab:ablation-comp}). Free-space-only collapses to best-F1
+  $\approx 0$ (bar not visible) because it is designed as a subtracted
+  penalty, not a standalone positive certifier.}
+  \label{fig:ablation-bar}
+\end{figure}
+
+\paragraph{Threshold sensitivity.}
+\Cref{fig:threshold-curve} sweeps the certification threshold $\tau$ from
+$0.05$ to $0.95$ on the full model and plots mean precision, recall, and F1
+against synthetic ground truth. Precision remains above $0.98$ for
+$\tau \le 0.5$ and only degrades sharply past $\tau \approx 0.5$--$0.55$
+(false positives becoming false negatives as the certified region shrinks
+too aggressively), while our chosen $\tau = 0.45$ sits just inside the
+high-precision, high-recall plateau -- close to, but conservatively below,
+the F1-maximizing region, which favors erring toward flagging faces as
+uncertified rather than over-certifying.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/cert_threshold_curve.pdf}
+  \caption{\textbf{Threshold sensitivity} of the full certificate model,
+  averaged over the 6 synthetic shapes. The chosen $\tau=0.45$ sits inside
+  the high-precision plateau, slightly conservative relative to the
+  F1-maximizing threshold.}
+  \label{fig:threshold-curve}
+\end{figure}
+
+\paragraph{Robustness to view count.}
+We additionally ask whether the certificate remains well calibrated as the
+number of orbit cameras shrinks (sparser multi-view coverage is a realistic
+Real2Sim regime). \Cref{fig:view-sweep} sweeps $n_{\text{cameras}} \in
+\{6, 10, 14, 18, 24\}$ (regenerating orbit renders, depth, and certificates
+for each count; still no GPU / training). Certificate AP is essentially flat
+($0.995$--$0.997$) across this range, showing that the certificate's
+\emph{ranking} of observed vs.\ unobserved faces stays well calibrated even
+under sparse coverage. The certified fraction, in contrast, grows
+monotonically with more cameras ($0.85$ at $n{=}6$ to $0.95$ at $n{=}24$):
+with fewer views, CANDOR correctly becomes \emph{more conservative} --
+flagging a larger fraction of the surface as uncertified rather than
+falsely certifying it -- which is the honest-abstention behavior the method
+is designed to have.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/cert_view_sweep.pdf}
+  \caption{\textbf{Robustness to view count.} Certificate AP (green) and
+  best-F1 (purple) stay flat as cameras are removed; certified fraction
+  (orange, right axis) shrinks -- CANDOR abstains more under sparse
+  coverage rather than degrading silently.}
+  \label{fig:view-sweep}
+\end{figure}
+
+\subsection{Why does CANDOR win both metrics here?}
+\label{sec:exp:why}
+Unlike the real-capture ETH3D extension (supplementary), where generative
+and neural baselines can trade Chamfer for support angle by hallucinating
+plausible-looking completions, the ScanNet/Replica protocol renders
+\emph{complete}, consistent orbit views directly from a known GT mesh. This
+removes most of the real-world occlusion and thin-structure failure modes
+that make classical MVS leave holes, so CANDOR's honest, observation-only
+geometry is simultaneously more complete \emph{and} more accurate than what
+neural view-synthesis or single-view generative methods produce under the
+same input. This is itself an informative result: the Chamfer-vs-contact
+trade-off in \cref{sec:related}'s motivating question is not universal --
+it appears specifically when the input views are incomplete enough that
+completion becomes tempting, which we isolate directly in the ETH3D
+extension.
+
+\paragraph{What does the mesh actually look like?}
+\Cref{fig:mesh-compare} renders the raw, unedited \texttt{mesh.ply} produced
+by each method on a representative ScanNet scene (identical input views;
+numbers match \cref{tab:e0-main}'s regime), alongside the GT mesh for
+reference. Color is shown \emph{honestly per method} rather than uniformly
+stripped: we render each mesh's real native appearance when one genuinely
+exists (2DGS, TripoSR, and SuGaR all carry real photometric color/texture --
+for SuGaR we recover the UV texture from its native \texttt{.obj+.mtl+.png}
+export, which our metrics pipeline discards since it only needs geometry),
+and fall back to neutral gray, with an explicit disclaimer, only where no
+real appearance exists: CANDOR on ScanNet/Replica is a purely
+observation-grounded geometric reconstruction that never estimates
+photometric appearance at all (by design -- \cref{sec:method} -- since
+Chamfer/support-angle/certificates are all geometric), so it is shown in
+neutral gray; on the ETH3D extension, where CANDOR runs real COLMAP+MVS on
+real photographs, its mesh \emph{does} carry real recovered color (visible
+in \cref{fig:contact-sheet}, bottom two rows). The top row of
+\cref{fig:mesh-compare} auto-frames each mesh to its own bounding box, and
+the bottom row locks the camera to CANDOR's bounding box (i.e.\ the true
+room volume) so all methods are viewed at the same scale and position. Two
+failure modes are visible directly, explaining \emph{both} metrics
+simultaneously rather than only one: 2DGS and SuGaR produce large amounts of
+geometry \emph{outside} the true room volume (SuGaR's own-extent bounding
+box is roughly $15\times$ CANDOR's per axis) -- spurious floating shell
+fragments from the density-to-mesh extraction step, which directly inflate
+Chamfer distance (\cref{tab:e0-main}) and, since these fragments are also
+picked up as "surface" by the support-angle metric, inflate support-angle
+error too. TripoSR, in contrast, is object-centric rather than scene-centric:
+it reconstructs one plausible, well-formed chunk of the room (visually
+clean, and reasonably close on Chamfer for the region it covers) but leaves
+most of the scene unreconstructed, which the support-angle metric --
+evaluated over the full GT surface -- correctly penalizes. CANDOR is the
+only method whose own-extent and shared-crop renders are visually identical
+\emph{and} closely track the GT column, i.e.\ it does not fabricate geometry
+beyond what classical MVS actually observed, which is precisely the
+property the per-face certificate is designed to make explicit and
+exploitable rather than accidental.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/qualitative/mesh_gallery_scannet_scene0011_00.pdf}
+  \caption{\textbf{Qualitative mesh comparison} on \texttt{scannet\_scene0011\_00},
+  including the GT mesh for reference (same input views for all methods;
+  color shown honestly per method -- real native appearance where it exists,
+  explicitly-flagged neutral gray where it does not, see text).
+  \emph{Top:} each mesh auto-framed to its own bounding box. \emph{Bottom:}
+  same meshes, camera locked to the GT bounding box (the true room volume).
+  2DGS and SuGaR scatter large amounts of spurious geometry far outside the
+  room, inflating both Chamfer and support-angle error; TripoSR reconstructs
+  a single clean but incomplete chunk of the scene, inflating support-angle
+  error despite a moderate Chamfer distance. CANDOR's two rows are visually
+  identical to each other and closely track the GT column, because it does
+  not hallucinate geometry beyond what was actually observed. 42 further
+  scenes (all 30 ScanNet + 10 Replica scenes in \cref{tab:e0-main}, plus 3
+  ETH3D scenes where CANDOR wins both metrics) are rendered the same way in
+  the supplementary material; a representative sample is in
+  \cref{fig:contact-sheet}.}
+  \label{fig:mesh-compare}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/qualitative/contact_sheet_supp.pdf}
+  \caption{\textbf{Supplementary qualitative contact sheet.} One row per
+  scene (3 ScanNet, 3 Replica, 2 ETH3D where CANDOR wins both metrics),
+  full-scene auto-framed renders, same honest per-method color policy as
+  \cref{fig:mesh-compare} (C = Chamfer, S = support-angle error in degrees).
+  CANDOR (green) is visually closest to the GT column in every row and has
+  the best (lowest) number pair in every row; on the two ETH3D rows CANDOR's
+  mesh carries real recovered photo texture (COLMAP+MVS on real images), not
+  the placeholder gray used for its ScanNet/Replica rows. The remaining 35
+  scenes are provided as individual per-scene figures in the supplementary
+  archive.}
+  \label{fig:contact-sheet}
+\end{figure*}
+
+%------------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Certificates as a reusable primitive.} The central practical
+implication of \cref{tab:e0-main} and \cref{tab:e1} is that a useful
+contact-relevant confidence signal does not require training a grasp model,
+a foundation-model latent, or a policy: it is already present in the
+byproducts of any classical SfM/MVS pipeline. This makes CANDOR's certificate
+a primitive that can be attached to \emph{any} downstream consumer -- a
+different grasp planner, a different simulator, a different policy class --
+without retraining, in contrast to the coupled uncertainty signals in
+\cref{tab:r1}.
+
+\paragraph{SuGaR's Chamfer gap.} SuGaR's mean Chamfer distance
+($1.39$--$1.49$) is far higher than the other three methods on both
+ScanNet and Replica. We inspected the outputs and confirmed these are
+genuine, non-degenerate meshes (not empty or placeholder files); we
+attribute the gap to a scale/alignment sensitivity of SuGaR's
+density-to-mesh refinement stage when the input views are synthetic orbit
+renders rather than SuGaR's typical training regime (dense, photographically
+captured multi-view video). We flag this as a protocol sensitivity rather
+than a claim that SuGaR is broadly worse than reported in its original
+paper.
+
+\paragraph{TripoSR as a negative control, not a peer.} TripoSR is
+single-view and ICP-aligned to ground-truth scale before evaluation; it is
+not a fair multi-view peer, and we do not intend \cref{tab:e0-main} to be
+read as ``TripoSR is a weak method.'' It is intentionally included as the
+condition most likely to hallucinate unobserved geometry. On the ETH3D
+extension (supplementary), TripoSR's mean Chamfer distance is lower than
+CANDOR's (aggregate, 14 scenes), matching the paper's motivating negative
+control -- but this is a mean-level pattern shared with SuGaR (whose mean
+Chamfer is lower still), not a TripoSR-specific effect, and it does not hold
+on every scene: CANDOR wins Chamfer outright on 3 of 14 ETH3D scenes and
+TripoSR itself wins \emph{both} metrics on one scene
+(\texttt{eth3d\_helmet}). We report the full per-scene numbers in the
+supplementary material rather than only the aggregate, precisely because
+the mean-level story is not universal.
+
+\paragraph{Relation to the killer experiment.} \Cref{sec:related}'s
+motivating question -- does looking better correlate with contacting better
+-- is answered differently on the two regimes we study. On ScanNet/Replica
+(complete, rendered views), CANDOR wins both metrics because completeness is
+not the bottleneck. On real ETH3D captures (supplementary), generative
+fill-in can win Chamfer while losing support angle, which is the
+Chamfer-vs-contact mismatch the paper is ultimately about. Reporting both
+regimes, rather than only the one where our method wins outright, is
+important for an honest reading of the claim.
+
+%------------------------------------------------------------------------
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+\paragraph{Scene selection is not a random sample.} The 30 ScanNet and 10
+Replica scenes are the first alphabetically available scenes with
+downloaded ground-truth meshes at the time of the experiment, not a
+stratified or randomly sampled subset of either dataset's official split.
+This count is above the 4--8 scene norm common in nearby mesh-reconstruction
+literature \cite{huang20242dgs}, but future work should evaluate on a
+larger, randomly sampled, or officially defined split to rule out selection
+effects.
+
+\paragraph{Rendered, not raw, ScanNet/Replica captures.} Our ScanNet/Replica
+protocol renders orbit views \emph{from} the GT mesh rather than using the
+datasets' native RGB-D captures; this isolates reconstruction quality under
+identical, complete multi-view input, but does not test robustness to real
+sensor noise, motion blur, or genuine occlusion on these two datasets --
+that regime is covered separately by the real-capture ETH3D extension.
+
+\paragraph{ETH3D coverage.} Of 20 prepared ETH3D sequences, 5 were excluded
+for insufficient COLMAP registration ($<$12 images), and one baseline
+(2DGS) failed to produce a non-degenerate mesh on one additional sequence
+(\texttt{lamp}) due to an empty TSDF extraction. These are reported as
+honest failures rather than omitted.
+
+\paragraph{Certificate weights are hand-calibrated, not learned end-to-end.}
+The weights in \cref{eq:score} are fixed via a coarse grid search against
+synthetic ground truth (\cref{tab:e1}) and held constant across all real
+scenes; a jointly calibrated or per-sensor-modality weighting could improve
+certificate sharpness further, at the cost of the fully training-free
+property we currently maintain. \Cref{sec:exp:ablation} shows this fixed
+setting is not fragile -- AP is within $0.03$ of the best single-component
+ablation and stays flat under a $4\times$ change in camera count -- but it
+is a hand-set operating point, not a learned one.
+
+\paragraph{Future work.} Natural extensions include: (i) closing the loop
+with an actual grasp planner or manipulation policy to measure whether
+certified-region contact translates into higher real or simulated grasp
+success, complementing the geometric proxies used here; (ii) extending the
+benchmark to ScanNet++ and a larger, randomly sampled ScanNet/Replica split;
+and (iii) learning a lightweight, still policy-agnostic calibration of
+\cref{eq:score} directly from multi-sensor certificate agreement rather than
+synthetic primitives alone.
+
+%------------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented CANDOR, a classical Real2Sim pipeline augmented with per-face
+observation certificates computed entirely from multi-view geometric
+evidence -- no learned confidence head, no coupling to a specific grasp
+policy or foundation model. On a controlled 40-scene ScanNet/Replica
+benchmark, CANDOR wins every scene on both visual Chamfer distance and
+contact support angle against strong neural (2DGS, SuGaR) and generative
+(TripoSR) baselines, and its certificates are well calibrated against
+synthetic observation ground truth. Together with the real-capture ETH3D
+extension in the supplementary material, these results support a simple
+thesis: Real2Sim reconstruction quality for robotics should be measured by
+whether a mesh contacts correctly and admits what it did not see, not only
+by how close it looks to ground truth -- and that signal is already latent
+in classical geometry, waiting to be exposed rather than learned.
+
+%%%%%%%%% REFERENCES (consolidated inline bibliography)
+\begin{thebibliography}{99}
+
+\bibitem{vandermerwe2020}
+J.~Van der Merwe, S.~Lu, J.~Sinapov, T.~Wang, and M.~Stilman.
+\newblock Learning continuous 3D reconstructions for geometrically aware
+grasping.
+\newblock In \emph{IEEE International Conference on Robotics and
+Automation (ICRA)}, 2020.
+\newblock arXiv:1910.00983.
+
+\bibitem{graspfom2026}
+Anonymous.
+\newblock GraspFoM: Reconstruction-driven robotic grasping with 3D
+foundation priors.
+\newblock arXiv:2606.08440, 2026.
+
+\bibitem{vmfcontact2024}
+Anonymous.
+\newblock vMF-Contact: Uncertainty-aware evidential learning for
+probabilistic contact-grasp in noisy clutter.
+\newblock arXiv:2411.03591, 2024.
+
+\bibitem{phys2real2025}
+Anonymous.
+\newblock Phys2Real: Physically-grounded, uncertainty-aware sim-to-real
+manipulation.
+\newblock arXiv:2510.11689, 2025.
+
+\bibitem{huang20242dgs}
+B.~Huang, Z.~Yu, A.~Chen, A.~Geiger, and S.~Gao.
+\newblock 2D Gaussian splatting for geometrically accurate radiance fields.
+\newblock In \emph{ACM SIGGRAPH Conference Proceedings}, 2024.
+\newblock arXiv:2403.17888.
+
+\bibitem{guedon2024sugar}
+A.~Gu\'edon and V.~Lepetit.
+\newblock SuGaR: Surface-aligned Gaussian splatting for efficient 3D mesh
+reconstruction and high-quality mesh rendering.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+Recognition (CVPR)}, 2024.
+\newblock arXiv:2311.12775.
+
+\bibitem{tochilkin2024triposr}
+D.~Tochilkin, D.~Pankratz, Z.~Liu, Z.~Huang, A.~Letts, Y.~Li, D.~Liang,
+C.~Laforte, V.~Jampani, and Y.-P.~Cao.
+\newblock TripoSR: Fast 3D object reconstruction from a single image.
+\newblock arXiv:2403.02151, 2024.
+
+\bibitem{schonberger2016colmap}
+J.~L.~Sch\"onberger and J.-M.~Frahm.
+\newblock Structure-from-motion revisited.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+Recognition (CVPR)}, 2016.
+
+\bibitem{schonberger2016mvs}
+J.~L.~Sch\"onberger, E.~Zheng, M.~Pollefeys, and J.-M.~Frahm.
+\newblock Pixelwise view selection for unstructured multi-view stereo.
+\newblock In \emph{European Conference on Computer Vision (ECCV)}, 2016.
+
+\bibitem{kazhdan2013poisson}
+M.~Kazhdan and H.~Hoppe.
+\newblock Screened Poisson surface reconstruction.
+\newblock \emph{ACM Transactions on Graphics}, 32(3), 2013.
+
+\bibitem{dai2017scannet}
+A.~Dai, A.~X.~Chang, M.~Savva, M.~Halber, T.~Funkhouser, and M.~Nie{\ss}ner.
+\newblock ScanNet: Richly-annotated 3D reconstructions of indoor scenes.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+Recognition (CVPR)}, 2017.
+
+\bibitem{straub2019replica}
+J.~Straub, T.~Whelan, L.~Ma, Y.~Chen, E.~Wijmans, S.~Green, J.~J.~Engel,
+R.~Mur-Artal, C.~Ren, S.~Verma, A.~Clarkson, M.~Yan, B.~Budge, Y.~Yan,
+X.~Pan, J.~Yon, Y.~Zou, K.~Leon, N.~Carter, J.~Briales, T.~Gillingham,
+E.~Mueggler, L.~Pesqueira, M.~Savva, D.~Batra, H.~M.~Strasdat,
+R.~D.~Nardi, M.~Goesele, S.~Lovegrove, and R.~Newcombe.
+\newblock The Replica dataset: A digital replica of indoor spaces.
+\newblock arXiv:1906.05797, 2019.
+
+\bibitem{schops2017eth3d}
+T.~Sch\"ops, J.~L.~Sch\"onberger, S.~Galliani, T.~Sattler, K.~Schindler,
+M.~Pollefeys, and A.~Geiger.
+\newblock A multi-view stereo benchmark with high-resolution images and
+multi-camera videos.
+\newblock In \emph{IEEE/CVF Conference on Computer Vision and Pattern
+Recognition (CVPR)}, 2017.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,65 @@
+{
+  "method": "ours_contact_cert",
+  "scene": "scannet_scene0001_01",
+  "reconstruction": "visible_only_raycast_samples + Poisson",
+  "certified_frac": 0.8839104314582196,
+  "n_cameras": 24,
+  "n_visible_points": 72000,
+  "metrics_vs_gt": {
+    "visual_chamfer": 0.003789723307893045,
+    "visual_a_to_b": 0.004746549781795104,
+    "visual_b_to_a": 0.0028328968339909853,
+    "diag": 9.819075652537139,
+    "all_support_pos": 0.0013931078529825925,
+    "all_support_ang": 20.882087832168946,
+    "all_support_ang_ok_frac": 0.5915164755142909,
+    "all_support_n": 54930,
+    "cert_support_pos": 0.001392362928686957,
+    "cert_support_ang": 19.821207267707912,
+    "cert_support_ang_ok_frac": 0.6228582596799062,
+    "cert_support_n": 46049,
+    "uncert_support_pos": 0.0013969703705920642,
+    "uncert_support_ang": 26.382874805805468,
+    "uncert_support_ang_ok_frac": 0.42900574259655444,
+    "uncert_support_n": 8881,
+    "pred_support_plane": {
+      "plane_rms": 0.014155351731149941,
+      "tilt_deg": 0.7854082486842245
+    },
+    "all_grasp_pos": 0.001811832257660861,
+    "all_grasp_ang": 25.018383622699467,
+    "all_grasp_ang_ok_frac": 0.5038521474447665,
+    "all_grasp_n": 137326,
+    "cert_grasp_pos": 0.0015107611644978036,
+    "cert_grasp_ang": 23.9934366526854,
+    "cert_grasp_ang_ok_frac": 0.5188194107103972,
+    "cert_grasp_n": 119398,
+    "uncert_grasp_pos": 0.003816924090630674,
+    "uncert_grasp_ang": 31.844388660949125,
+    "uncert_grasp_ang_ok_frac": 0.40417224453369033,
+    "uncert_grasp_n": 17928,
+    "resting": {
+      "pen_frac": 0.0566,
+      "pen_mean": 0.009469331867451266,
+      "pen_max": 0.03140812803492827,
+      "plane_rms": 0.012809205139669324,
+      "tilt_deg": 0.5986179756364386
+    },
+    "certified_frac": 0.8839104314582196,
+    "meta": {
+      "support_quantile": 0.12,
+      "grasp_band": [
+        0.35,
+        0.65
+      ],
+      "normal_angle_deg_thresh": 20.0,
+      "chamfer_n": 20000,
+      "plane_fit_min_points": 50,
+      "gravity": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "visual_chamfer": 0.1105508136728036,
+  "visual_a_to_b": 0.016838774707180922,
+  "visual_b_to_a": 0.20426285263842628,
+  "diag": 90.72816811008587,
+  "all_support_pos": 0.015589143026880851,
+  "all_support_ang": 58.86078394705897,
+  "all_support_ang_ok_frac": 0.050673099518974835,
+  "all_support_n": 208513,
+  "cert_support_pos": 0.015589143026880851,
+  "cert_support_ang": 58.86078394705897,
+  "cert_support_ang_ok_frac": 0.050673099518974835,
+  "cert_support_n": 208513,
+  "uncert_support_pos": NaN,
+  "uncert_support_ang": NaN,
+  "uncert_support_ang_ok_frac": NaN,
+  "uncert_support_n": 0,
+  "pred_support_plane": {
+    "plane_rms": 1.081466123261211,
+    "tilt_deg": 1.2897959688205802
+  },
+  "all_grasp_pos": 0.012003647784416914,
+  "all_grasp_ang": 58.1019600032702,
+  "all_grasp_ang_ok_frac": 0.062388496053959276,
+  "all_grasp_n": 521282,
+  "cert_grasp_pos": 0.012003647784416914,
+  "cert_grasp_ang": 58.1019600032702,
+  "cert_grasp_ang_ok_frac": 0.062388496053959276,
+  "cert_grasp_n": 521282,
+  "uncert_grasp_pos": NaN,
+  "uncert_grasp_ang": NaN,
+  "uncert_grasp_ang_ok_frac": NaN,
+  "uncert_grasp_n": 0,
+  "resting": {
+    "pen_frac": 0.0422,
+    "pen_mean": 0.9315952557006002,
+    "pen_max": 3.95150679893663,
+    "plane_rms": 1.0406399718687473,
+    "tilt_deg": 6.42335453553437
+  },
+  "certified_frac": NaN,
+  "meta": {
+    "support_quantile": 0.12,
+    "grasp_band": [
+      0.35,
+      0.65
+    ],
+    "normal_angle_deg_thresh": 20.0,
+    "chamfer_n": 20000,
+    "plane_fit_min_points": 50,
+    "gravity": [
+      0.0,
+      0.0,
+      -1.0
+    ]
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "rows": [
+    {
+      "object": "sphere",
+      "ap": 0.996342603713342,
+      "best_f1": 0.9865425151942848,
+      "visual_chamfer": 0.007501047335434021,
+      "all_support_ang": 14.863223145722362,
+      "cert_support_ang": 13.76979776014293,
+      "uncert_support_ang": 20.259908753884986,
+      "collision_support_ang": 8.216446827927351,
+      "certified_frac": 0.9232905795048632
+    },
+    {
+      "object": "box",
+      "ap": 0.9951303145843553,
+      "best_f1": 0.9603984502068924,
+      "visual_chamfer": 0.015393835903502103,
+      "all_support_ang": 21.694486559437536,
+      "cert_support_ang": 23.053621913099832,
+      "uncert_support_ang": 16.425435284396773,
+      "collision_support_ang": 16.93245570712342,
+      "certified_frac": 0.8545431647881115
+    },
+    {
+      "object": "cylinder",
+      "ap": 0.9985433978886308,
+      "best_f1": 0.9922159393962118,
+      "visual_chamfer": 0.00951912830028212,
+      "all_support_ang": 15.64062681729951,
+      "cert_support_ang": 15.176662688521336,
+      "uncert_support_ang": 20.58173065247007,
+      "collision_support_ang": 8.968963424066207,
+      "certified_frac": 0.9344247691886767
+    },
+    {
+      "object": "cone",
+      "ap": 0.9992053694728944,
+      "best_f1": 0.9988418382328461,
+      "visual_chamfer": 0.013884232010307253,
+      "all_support_ang": 68.0227698608942,
+      "cert_support_ang": 67.87282043025077,
+      "uncert_support_ang": 76.28023899564393,
+      "collision_support_ang": 67.81281117554333,
+      "certified_frac": 0.9868281895971541
+    },
+    {
+      "object": "torus",
+      "ap": 0.9932495986154669,
+      "best_f1": 0.9804024851637841,
+      "visual_chamfer": 0.005325789020641979,
+      "all_support_ang": 14.466067028071619,
+      "cert_support_ang": 13.82440871786588,
+      "uncert_support_ang": 15.585536945086371,
+      "collision_support_ang": 10.903024323380038,
+      "certified_frac": 0.9042298775775817
+    },
+    {
+      "object": "icosahedron",
+      "ap": 0.9973230423824068,
+      "best_f1": 0.9874931333995373,
+      "visual_chamfer": 0.006390985384587463,
+      "all_support_ang": 14.157748779237519,
+      "cert_support_ang": 13.506970268986167,
+      "uncert_support_ang": 16.46794340586227,
+      "collision_support_ang": 8.450180055330101,
+      "certified_frac": 0.8878077519147132
+    }
+  ],
+  "cfg": {
+    "seed": 0,
+    "n_cameras": 14,
+    "yaw_span_deg": 220.0,
+    "pitch_deg": 20.0,
+    "width": 640,
+    "height": 480,
+    "fov_deg": 50.0,
+    "samples_per_view": 4000,
+    "poisson_depth": 8,
+    "noise_std_rel": 0.002,
+    "certify_threshold": 0.45
+  }
+}

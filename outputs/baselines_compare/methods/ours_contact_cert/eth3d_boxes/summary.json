@@ -1,0 +1,14 @@
+{
+  "method": "ours_contact_cert",
+  "scene": "eth3d_boxes",
+  "certified_frac": 0.9763392432363855,
+  "n_cameras": 36,
+  "metrics_vs_gt": null,
+  "assets": {
+    "visual_mesh": "outputs/baselines_compare/methods/ours_contact_cert/eth3d_boxes/assets/visual_mesh.ply",
+    "collision_mesh": "outputs/baselines_compare/methods/ours_contact_cert/eth3d_boxes/assets/collision_mesh.ply",
+    "certified_surface": "outputs/baselines_compare/methods/ours_contact_cert/eth3d_boxes/assets/certified_surface.ply",
+    "certificate_colored": "outputs/baselines_compare/methods/ours_contact_cert/eth3d_boxes/assets/certificate_colored.ply",
+    "do_not_contact_cloud": "outputs/baselines_compare/methods/ours_contact_cert/eth3d_boxes/assets/do_not_contact_cloud.ply"
+  }
+}

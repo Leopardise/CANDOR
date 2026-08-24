@@ -1,0 +1,70 @@
+{
+  "method": "ours_contact_cert",
+  "scene": "eth3d_desk_1",
+  "certified_frac": 0.334602652174745,
+  "n_cameras": 15,
+  "metrics_vs_gt": {
+    "visual_chamfer": 0.05289084977379242,
+    "visual_a_to_b": 0.00657411240798567,
+    "visual_b_to_a": 0.09920758713959918,
+    "diag": 33.084487593433735,
+    "all_support_pos": 0.0027476743862651382,
+    "all_support_ang": 47.51987028351703,
+    "all_support_ang_ok_frac": 0.15259912830870628,
+    "all_support_n": 18814,
+    "cert_support_pos": 0.0019091866718900828,
+    "cert_support_ang": 44.63697512068838,
+    "cert_support_ang_ok_frac": 0.19439127105666157,
+    "cert_support_n": 10448,
+    "uncert_support_pos": 0.0037948318856424485,
+    "uncert_support_ang": 51.12021556934464,
+    "uncert_support_ang_ok_frac": 0.10040640688501076,
+    "uncert_support_n": 8366,
+    "pred_support_plane": {
+      "plane_rms": 0.3145636652937057,
+      "tilt_deg": 5.272021283720509
+    },
+    "all_grasp_pos": 0.001986575485673895,
+    "all_grasp_ang": 48.605632803373815,
+    "all_grasp_ang_ok_frac": 0.1390276567249846,
+    "all_grasp_n": 47041,
+    "cert_grasp_pos": 0.001636787153791779,
+    "cert_grasp_ang": 45.650317107232794,
+    "cert_grasp_ang_ok_frac": 0.17018054040954805,
+    "cert_grasp_n": 16506,
+    "uncert_grasp_pos": 0.002175657070938221,
+    "uncert_grasp_ang": 50.20315829479363,
+    "uncert_grasp_ang_ok_frac": 0.12218765351236287,
+    "uncert_grasp_n": 30535,
+    "resting": {
+      "pen_frac": 0.0532,
+      "pen_mean": 0.19704846182949542,
+      "pen_max": 0.5212521583474424,
+      "plane_rms": 0.24831660020300772,
+      "tilt_deg": 7.577638178314453
+    },
+    "certified_frac": 0.334602652174745,
+    "meta": {
+      "support_quantile": 0.12,
+      "grasp_band": [
+        0.35,
+        0.65
+      ],
+      "normal_angle_deg_thresh": 20.0,
+      "chamfer_n": 20000,
+      "plane_fit_min_points": 50,
+      "gravity": [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    }
+  },
+  "assets": {
+    "visual_mesh": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_desk_1/assets/visual_mesh.ply",
+    "collision_mesh": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_desk_1/assets/collision_mesh.ply",
+    "certified_surface": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_desk_1/assets/certified_surface.ply",
+    "certificate_colored": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_desk_1/assets/certificate_colored.ply",
+    "do_not_contact_cloud": "/home/avilasha2/scratch/real2sim/outputs/baselines_compare/methods/ours_contact_cert/eth3d_desk_1/assets/do_not_contact_cloud.ply"
+  }
+}

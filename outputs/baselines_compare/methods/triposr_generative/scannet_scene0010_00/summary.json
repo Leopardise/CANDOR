@@ -1,0 +1,9 @@
+{
+  "method": "triposr_official_generative",
+  "repo": "https://github.com/VAST-AI-Research/TripoSR",
+  "scene": "scannet_scene0010_00",
+  "input": "/data1/avilasha2/real2sim/outputs/baselines_compare/datasets/scannet_scene0010_00/images/0012.png",
+  "mesh": "/data1/avilasha2/real2sim/outputs/baselines_compare/methods/triposr_generative/scannet_scene0010_00/mesh.ply",
+  "pretrained": "/home/avilasha2/scratch/real2sim/baselines/TripoSR/pretrained",
+  "note": "Official TripoSR single-view generative reconstruction; ICP+scale aligned to GT/ours for metrics"
+}

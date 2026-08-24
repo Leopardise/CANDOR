@@ -1,0 +1,14 @@
+{
+  "certify_threshold": 0.45,
+  "min_support_views": 2,
+  "w_support": 0.45,
+  "w_density": 0.35,
+  "w_normal": 0.15,
+  "w_freespace": 0.2,
+  "n_faces": 347025,
+  "n_cameras": 24,
+  "n_cloud": 72000,
+  "diag": 7.076732064751058,
+  "certified_frac": 0.8567279014480225,
+  "stride": 3
+}

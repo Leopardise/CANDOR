@@ -1,0 +1,7 @@
+{
+  "method": "sugar_official",
+  "repo": "https://github.com/Anttwo/sugar",
+  "scene": "scannet_scene0006_02",
+  "mesh": "/data1/avilasha2/real2sim/outputs/baselines_compare/methods/sugar/scannet_scene0006_02/mesh.ply",
+  "ok": true
+}
