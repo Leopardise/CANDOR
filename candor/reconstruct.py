@@ -21,7 +21,7 @@ from typing import Any, ClassVar
 
 import numpy as np
 
-from .camera import Camera, ColmapModel, qvec_to_rotmat, read_model, rotmat_to_qvec, write_model_txt
+from .camera import Camera, ColmapModel, read_model, rotmat_to_qvec, write_model_txt
 from .config import ColmapConfig, PoissonConfig
 from .geometry import TriMesh, estimate_normals, orient_normals_towards, umeyama
 
@@ -206,11 +206,14 @@ def incremental_sfm(colmap: Colmap, images_dir: Path, db: Path, out_dir: Path) -
     return out_dir
 
 
-def align_to_reference(model_dir: Path, reference: ColmapModel, out_dir: Path, min_common: int = 3) -> dict:
+def align_to_reference(
+    colmap: Colmap, model_dir: Path, reference: ColmapModel, out_dir: Path, min_common: int = 3
+) -> dict:
     """Similarity-align a model to reference camera centres (matched by image name).
 
     Used only under the ``sfm`` protocol to express every method's output in
-    the ground-truth frame; all methods share this one transform.
+    the ground-truth frame; all methods share this one transform. COLMAP applies
+    it, which keeps the image observations that PatchMatch picks its source views from.
     """
     model = read_model(model_dir)
     ref = {c.name: c.center for c in reference.to_cameras(require_pinhole=False)}
@@ -226,14 +229,13 @@ def align_to_reference(model_dir: Path, reference: ColmapModel, out_dir: Path, m
     if inl.sum() >= min_common:
         T = umeyama(src[inl], dst[inl])
     s = np.cbrt(np.linalg.det(T[:3, :3]))
-    Rs = T[:3, :3] / s
-    images = {}
-    for iid, (name, cid, q, t) in model.images.items():
-        R_new = qvec_to_rotmat(q) @ Rs.T
-        t_new = s * t - R_new @ T[:3, 3]
-        images[iid] = (name, cid, rotmat_to_qvec(R_new), t_new)
-    pts = model.points_xyz @ T[:3, :3].T + T[:3, 3] if len(model.points_xyz) else model.points_xyz
-    write_model_txt(ColmapModel(model.cameras, images, pts, model.points_rgb), out_dir)
+    q = rotmat_to_qvec(T[:3, :3] / s)
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    sim3 = out_dir.parent / "alignment.txt"  # scale qw qx qy qz tx ty tz
+    sim3.write_text(" ".join(repr(float(v)) for v in (s, *q, *T[:3, 3])) + "\n")
+    colmap.run("model_transformer", {"input_path": model_dir, "output_path": out_dir, "transform_path": sim3})
     final = np.linalg.norm(src @ T[:3, :3].T + T[:3, 3] - dst, axis=1)
     return {"scale": float(s), "n_common": len(names), "median_center_error": float(np.median(final))}
 

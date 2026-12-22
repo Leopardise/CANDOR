@@ -195,7 +195,7 @@ def stage_sfm(run: SceneRun) -> None:
             if (scene.gt_poses_dir / "images.txt").is_file():
                 # Metric scale and gravity from the reference poses, a stand-in for robot odometry.
                 # The single similarity transform is applied before any method runs.
-                info["alignment"] = align_to_reference(raw, read_model(scene.gt_poses_dir), sparse)
+                info["alignment"] = align_to_reference(colmap, raw, read_model(scene.gt_poses_dir), sparse)
             else:
                 shutil.copytree(raw, sparse)
                 info["alignment"] = None

@@ -1,13 +1,16 @@
 """COLMAP wrapper: version-tolerant option names, command construction, DB re-keying."""
 
+import shutil
 import sqlite3
+import subprocess
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from candor.camera import model_from_cameras, orbit_cameras, read_model
+from candor.camera import model_from_cameras, orbit_cameras, qvec_to_rotmat, read_model, write_model_txt
 from candor.config import ColmapConfig, PoissonConfig
-from candor.reconstruct import Colmap, ColmapError, poisson_mesh, write_known_pose_model
+from candor.reconstruct import Colmap, ColmapError, align_to_reference, poisson_mesh, write_known_pose_model
 
 
 def _fake_colmap(tmp_path, new_names: bool):
@@ -80,3 +83,50 @@ def test_poisson_mesh_on_sphere():
     assert np.abs(r - 1).mean() < 0.02
     with pytest.raises(ValueError):
         poisson_mesh(p[:10], None, PoissonConfig())
+
+
+def _moved_cameras():
+    """Reference cameras, and the same ones in an arbitrary frame and scale (as SfM returns them)."""
+    ref = orbit_cameras(np.zeros(3), 1.0, np.array([0, 0, 1.0]), 8, 64, 48, 60.0)
+    R, s, t = qvec_to_rotmat(np.array([0.5, 0.1, -0.7, 0.5]) / np.linalg.norm([0.5, 0.1, -0.7, 0.5])), 3.7, np.ones(3)
+    moved = [replace(c, R=c.R @ R.T, t=s * c.t - c.R @ R.T @ t) for c in ref]  # x_moved = s R x + t
+    return ref, moved
+
+
+def test_alignment_transform_maps_sfm_cameras_onto_the_reference(tmp_path):
+    ref, moved = _moved_cameras()
+    write_model_txt(model_from_cameras(moved), tmp_path / "raw")
+    info = align_to_reference(
+        _fake_colmap(tmp_path, True), tmp_path / "raw", model_from_cameras(ref), tmp_path / "sfm" / "sparse"
+    )
+    s, *rest = (float(v) for v in (tmp_path / "sfm" / "alignment.txt").read_text().split())
+    R, t = qvec_to_rotmat(np.array(rest[:4])), np.array(rest[4:])
+    for a, b in zip(moved, ref):
+        assert np.allclose(s * R @ a.center + t, b.center, atol=1e-8)
+    assert np.isclose(info["scale"], 1 / 3.7) and info["median_center_error"] < 1e-8
+    assert "model_transformer" in (tmp_path / "calls.txt").read_text()
+
+
+@pytest.mark.skipif(shutil.which("colmap") is None, reason="needs COLMAP")
+def test_alignment_keeps_the_image_observations(tmp_path):
+    """PatchMatch chooses its source views from the observations; without them it computes no depth map."""
+    ref, moved = _moved_cameras()
+    raw = tmp_path / "raw"
+    write_model_txt(model_from_cameras(moved), raw)
+    ids = {name: iid for iid, (name, *_) in read_model(raw).images.items()}
+    lines = [ln for ln in (raw / "images.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    (raw / "images.txt").write_text("".join(f"{ln}\n32.0 24.0 1\n" for ln in lines))  # every image sees point 1
+    track = " ".join(f"{i} 0" for i in ids.values())
+    (raw / "points3D.txt").write_text(f"1 1.0 1.0 1.0 255 255 255 0.5 {track}\n")
+    out = tmp_path / "sfm" / "sparse"
+    align_to_reference(Colmap(ColmapConfig(), log_dir=tmp_path / "logs"), raw, model_from_cameras(ref), out)
+    for a, b in zip(sorted(read_model(out).to_cameras(), key=lambda c: c.name), sorted(ref, key=lambda c: c.name)):
+        assert np.allclose(a.center, b.center, atol=1e-6) and np.allclose(a.R, b.R, atol=1e-6)
+    txt = tmp_path / "txt"
+    txt.mkdir()
+    subprocess.run(
+        ["colmap", "model_converter", "--input_path", out, "--output_path", txt, "--output_type", "TXT"],
+        check=True, capture_output=True,
+    )  # fmt: skip
+    point = [ln for ln in (txt / "points3D.txt").read_text().splitlines() if not ln.startswith("#")]
+    assert len(point) == 1 and len(point[0].split()) == 8 + 2 * len(ref)
