@@ -8,10 +8,11 @@ import trimesh
 from candor.camera import orbit_cameras, rotmat_to_qvec
 from candor.config import CertificateConfig
 from candor.datasets.graspnet import prepare_graspnet
-from candor.datasets.meshes import scannet_frames
+from candor.datasets.meshes import inside_out_cameras, scannet_frames
 from candor.estimators import bayesrays_queries, bayesrays_scores, vggt_scores, write_nerfstudio_dataset
-from candor.geometry import TriMesh
+from candor.geometry import TriMesh, merge_meshes
 from candor.io import load_json, save_image, save_mesh
+from candor.raycast import RayCaster
 
 UP = np.array([0.0, 0.0, 1.0])
 
@@ -112,3 +113,19 @@ def test_scannet_sens_file_and_export_agree(tmp_path):
     assert [c.name for c, _ in a] == [c.name for c, _ in b] == ["0.jpg", "10.jpg"]
     for (ca, ia), (cb, ib) in zip(a, b):
         assert np.allclose(ca.center, cb.center, atol=1e-6) and np.allclose(ca.K, cb.K) and np.array_equal(ia, ib)
+
+
+def test_inside_out_cameras_stay_in_open_space():
+    def box(size, centre, inward=False):
+        b = trimesh.creation.box(extents=size)
+        return TriMesh(np.asarray(b.vertices) + centre, np.asarray(b.faces)[:, ::-1] if inward else np.asarray(b.faces))
+
+    room = box([6.0, 4.0, 2.6], [0, 0, 1.3], inward=True)
+    pillar, table = box([1.0, 1.0, 2.6], [0, 0, 1.3]), box([1.5, 1.0, 0.8], [2, 1, 0.4])
+    cams = inside_out_cameras(RayCaster(merge_meshes([room, pillar, table])), UP, 48, 64, 48, 70.0)
+    c = np.array([cam.center for cam in cams])
+    assert len(cams) == 48 and np.allclose(c[:, 2], 1.4, atol=0.01)
+    assert np.all(np.abs(c[:, 0]) <= 2.6) and np.all(np.abs(c[:, 1]) <= 1.6)  # 0.4 m from the walls
+    assert np.all(np.abs(c[:, :2]).max(axis=1) >= 0.5)  # not in the pillar
+    assert not np.any((np.abs(c[:, 0] - 2) < 0.75) & (np.abs(c[:, 1] - 1) < 0.5))  # not above the table
+    assert np.ptp(c[:, 0]) > 3  # spread over the room

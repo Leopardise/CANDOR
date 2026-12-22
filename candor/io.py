@@ -22,20 +22,22 @@ def ensure_dir(path: str | Path) -> Path:
 
 
 def load_mesh(path: str | Path) -> TriMesh:
-    """Load a triangle mesh. Uses Open3D, falling back to trimesh (quads, OBJ+MTL)."""
+    """Load a mesh as triangles: PLY with trimesh, other formats with Open3D, falling back to trimesh.
+
+    Open3D is not used for PLY because on polygons it cannot split (Replica has quads)
+    it returns the part read so far instead of failing.
+    """
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(path)
     mesh = None
-    try:
+    if path.suffix.lower() != ".ply":
         import open3d as o3d
 
         m = o3d.io.read_triangle_mesh(str(path))
         if len(m.triangles) > 0:
             colors = np.asarray(m.vertex_colors) if m.has_vertex_colors() else None
             mesh = TriMesh(np.asarray(m.vertices), np.asarray(m.triangles), colors)
-    except ImportError:
-        pass
     if mesh is None:
         import trimesh
 

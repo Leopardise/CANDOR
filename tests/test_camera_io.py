@@ -11,7 +11,7 @@ from candor.camera import (
     write_model_txt,
 )
 from candor.geometry import TriMesh
-from candor.io import read_colmap_array, write_colmap_array
+from candor.io import load_mesh, read_colmap_array, write_colmap_array
 from candor.raycast import RayCaster
 
 
@@ -68,3 +68,22 @@ def test_raycast_barycentrics():
     u, v = res["uv"][0]
     hit = (1 - u - v) * tri.vertices[0] + u * tri.vertices[1] + v * tri.vertices[2]
     assert np.allclose(hit, [0.2, 0.3, 0.0], atol=1e-6)
+
+
+def test_ply_with_polygons_is_loaded_completely(tmp_path):
+    """Open3D silently returns a fragment when it cannot split a polygon; Replica's meshes are quads."""
+    n = 6
+    x, y = np.meshgrid(np.arange(n), np.arange(n))
+    verts = np.stack([x, y, np.zeros_like(x)], axis=-1).reshape(-1, 3).astype("<f4")
+    i = (np.arange(n - 1)[:, None] * n + np.arange(n - 1)).reshape(-1)
+    quads = np.stack([i, i + 1, i + n + 1, i + n], axis=1).astype("<i4")
+    quads[7] = quads[7, 0]  # degenerate, cannot be split
+    header = (
+        f"ply\nformat binary_little_endian 1.0\nelement vertex {len(verts)}\n"
+        "property float x\nproperty float y\nproperty float z\n"
+        f"element face {len(quads)}\nproperty list uint8 int vertex_indices\nend_header\n"
+    )
+    body = b"".join(b"\x04" + q.tobytes() for q in quads)
+    (tmp_path / "quads.ply").write_bytes(header.encode() + verts.tobytes() + body)
+    mesh = load_mesh(tmp_path / "quads.ply")
+    assert mesh.n_faces == 2 * len(quads) and len(mesh.vertices) == n * n

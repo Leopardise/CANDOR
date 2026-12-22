@@ -168,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--gt-poses", help="COLMAP model of GT cameras (images)")
     pr.add_argument("--poses", help="images: COLMAP model (PINHOLE) of the input cameras, e.g. from robot kinematics")
     pr.add_argument("--render", action="store_true", help="render frames from the GT mesh instead of real frames")
-    pr.add_argument("--up", help="scannet/replica: +z, -y, ... or auto; images: comma-separated vector")
+    pr.add_argument("--up", help="scannet/replica: up axis of the GT mesh (default +z); images: comma-separated vector")
     pr.add_argument("--n", type=int, default=10, help="synthetic: number of scenes")
     pr.add_argument("--seed", type=int, default=0)
     pr.add_argument("--prefix", default="synth_")

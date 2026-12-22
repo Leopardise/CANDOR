@@ -58,7 +58,7 @@ candor prepare scannet --src <scans>/scene0011_00/scene0011_00.sens --gt-mesh <s
 
 - Every 10th frame is used (300 at most), resized to a 640-px long side.
   Frames with invalid (−inf) poses are skipped.
-- Up is detected from the GT mesh (floor area); override with `--up +z`.
+- ScanNet meshes are gravity-aligned with +z up; override with `--up`.
 - τ = 5 cm.
 - The test split, `configs/splits/scannet_test.txt`, has 30 distinct rooms
   from the official validation list; check the names against your copy.
@@ -70,10 +70,11 @@ candor prepare scannet --src <scans>/scene0011_00/scene0011_00.sens --gt-mesh <s
 
 Needs the Replica dataset (github.com/facebookresearch/Replica-Dataset;
 licence there). Replica has no captured RGB sequence for the full meshes, so
-frames are rendered from the GT mesh's colours along an inside-out loop:
+frames are rendered from the GT mesh's colours. Cameras stand at eye height in
+open space, spread over the whole floor, and look around in eight directions:
 
 ```bash
-candor prepare replica --render --gt-mesh <replica>/room_0/mesh.ply --out data/replica --name room_0 --n-views 120
+candor prepare replica --render --gt-mesh <replica>/room_0/mesh.ply --out data/replica --name room_0 --n-views 200
 ```
 
 The NICE-SLAM Replica sequences (`results/frame*.jpg`, `traj.txt`) can be used
