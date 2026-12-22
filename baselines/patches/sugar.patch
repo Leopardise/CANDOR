@@ -1,5 +1,5 @@
 diff --git a/gaussian_splatting/gaussian_renderer/__init__.py b/gaussian_splatting/gaussian_renderer/__init__.py
-index f74e336..e371937 100644
+index f74e336..1a6a53f 100644
 --- a/gaussian_splatting/gaussian_renderer/__init__.py
 +++ b/gaussian_splatting/gaussian_renderer/__init__.py
 @@ -45,7 +45,8 @@ def render(viewpoint_camera, pc : GaussianModel, pipe, bg_color : torch.Tensor,
@@ -8,7 +8,7 @@ index f74e336..e371937 100644
          prefiltered=False,
 -        debug=pipe.debug
 +        debug=pipe.debug,
-+        **({"antialiasing": False} if "antialiasing" in GaussianRasterizationSettings._fields else {}),
++        antialiasing=False,
      )
  
      rasterizer = GaussianRasterizer(raster_settings=raster_settings)
@@ -32,8 +32,21 @@ index f74e336..e371937 100644
  
      # Those Gaussians that were frustum culled or had a radius of 0 were not visible.
      # They will be excluded from value updates used in the splitting criteria.
+diff --git a/gaussian_splatting/train.py b/gaussian_splatting/train.py
+index 28738ad..1d16b28 100644
+--- a/gaussian_splatting/train.py
++++ b/gaussian_splatting/train.py
+@@ -198,7 +198,7 @@ if __name__ == "__main__":
+     op = OptimizationParams(parser)
+     pp = PipelineParams(parser)
+     parser.add_argument('--ip', type=str, default="127.0.0.1")
+-    parser.add_argument('--port', type=int, default=6009)
++    parser.add_argument('--port', type=int, default=0)
+     parser.add_argument('--debug_from', type=int, default=-1)
+     parser.add_argument('--detect_anomaly', action='store_true', default=False)
+     parser.add_argument("--test_iterations", nargs="+", type=int, default=[7_000, 30_000])
 diff --git a/gsplat_wrapper/gaussian_renderer.py b/gsplat_wrapper/gaussian_renderer.py
-index d6afb56..03cf7c0 100644
+index d6afb56..d98acfc 100644
 --- a/gsplat_wrapper/gaussian_renderer.py
 +++ b/gsplat_wrapper/gaussian_renderer.py
 @@ -45,7 +45,8 @@ def render(viewpoint_camera, pc, pipe, bg_color : torch.Tensor, scaling_modifier
@@ -42,7 +55,7 @@ index d6afb56..03cf7c0 100644
          prefiltered=False,
 -        debug=pipe.debug
 +        debug=pipe.debug,
-+        **({"antialiasing": False} if "antialiasing" in GaussianRasterizationSettings._fields else {}),
++        antialiasing=False,
      )
  
      rasterizer = GaussianRasterizer(raster_settings=raster_settings)
@@ -66,7 +79,7 @@ index d6afb56..03cf7c0 100644
      # Those Gaussians that were frustum culled or had a radius of 0 were not visible.
      # They will be excluded from value updates used in the splitting criteria.
 diff --git a/sugar_scene/sugar_compositor.py b/sugar_scene/sugar_compositor.py
-index 85a430a..0e516fb 100644
+index 85a430a..7b0ed94 100644
 --- a/sugar_scene/sugar_compositor.py
 +++ b/sugar_scene/sugar_compositor.py
 @@ -117,7 +117,8 @@ class SuGaRCompositor(nn.Module):
@@ -75,7 +88,7 @@ index 85a430a..0e516fb 100644
              prefiltered=False,
 -            debug=False
 +            debug=False,
-+            **({"antialiasing": False} if "antialiasing" in GaussianRasterizationSettings._fields else {}),
++            antialiasing=False,
          )
      
          rasterizer = GaussianRasterizer(raster_settings=raster_settings)
@@ -97,7 +110,7 @@ index 85a430a..0e516fb 100644
          if not(return_2d_radii or return_opacities or return_colors):
              return rendered_image.transpose(0, 1).transpose(1, 2)
 diff --git a/sugar_scene/sugar_model.py b/sugar_scene/sugar_model.py
-index ae5d17d..6002220 100644
+index ae5d17d..58e7c7d 100644
 --- a/sugar_scene/sugar_model.py
 +++ b/sugar_scene/sugar_model.py
 @@ -2222,7 +2222,8 @@ class SuGaR(nn.Module):
@@ -106,7 +119,7 @@ index ae5d17d..6002220 100644
              prefiltered=False,
 -            debug=False
 +            debug=False,
-+            **({"antialiasing": False} if "antialiasing" in GaussianRasterizationSettings._fields else {}),
++            antialiasing=False,
          )
      
          rasterizer = GaussianRasterizer(raster_settings=raster_settings)

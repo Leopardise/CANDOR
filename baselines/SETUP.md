@@ -69,7 +69,7 @@ dependencies.
 | Patch | Change |
 |---|---|
 | `2d_gaussian_splatting.patch` | a logging failure in `training_report` no longer aborts training; image logging works with matplotlib ≥ 3.8 (no `tostring_rgb`) |
-| `sugar.patch` | compatibility with newer `diff-gaussian-rasterization`: pass `antialiasing=False` and accept its extra return value |
+| `sugar.patch` | compatibility with newer `diff-gaussian-rasterization`: pass `antialiasing=False` where supported and accept its extra return value; the viewer uses any free port, so that several runs can share a machine |
 | `triposr.patch` | lazy import of the texture baker; scikit-image marching cubes when `torchmcubes` is unavailable; config loading from a local model directory without network access |
 
 ## Failures

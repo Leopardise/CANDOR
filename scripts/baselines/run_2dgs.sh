@@ -13,7 +13,7 @@ MESH_ARGS=() FUSED=fuse
 log "2dgs root=$ROOT iters=$ITERS depth_ratio=$RATIO mesh=$FUSED"
 cd "$ROOT"
 "$PY" train.py -s "$DATA" -m "$OUT/model" --iterations "$ITERS" --save_iterations "$ITERS" \
-  --test_iterations "$ITERS" --depth_ratio "$RATIO" --port "$((6009 + RANDOM % 1000))"
+  --test_iterations "$ITERS" --depth_ratio "$RATIO" --port 0
 "$PY" render.py -s "$DATA" -m "$OUT/model" --iteration "$ITERS" --skip_train --skip_test --depth_ratio "$RATIO" \
   ${MESH_ARGS[@]+"${MESH_ARGS[@]}"}
 MESH_DIR="$OUT/model/train/ours_$ITERS"
