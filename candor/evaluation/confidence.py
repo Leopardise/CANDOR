@@ -63,6 +63,7 @@ def face_labels(
         "angle": angle,
         "gt_face": gfi,
         "accurate": (dist <= dist_thr) & (angle <= normal_deg),
+        "position": dist <= dist_thr,
         "strict": (dist <= strict_ratio * dist_thr) & (angle <= normal_deg),
         "observed": views >= min_views,
         "views": views,
@@ -182,6 +183,8 @@ def confidence_metrics(
     out = {
         "ap_accurate": average_precision(score, acc, weight),
         "auroc_accurate": auroc(score, acc, weight),
+        "ap_position": average_precision(score, labels["position"], weight),
+        "auroc_position": auroc(score, labels["position"], weight),
         "ap_observed": average_precision(score, labels["observed"], weight),
         "auroc_observed": auroc(score, labels["observed"], weight),
         "aurc": aurc(score, ~acc, weight),

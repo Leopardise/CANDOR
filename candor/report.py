@@ -42,6 +42,7 @@ TABLE_METRICS = {
     "confidence": [
         ("ap_accurate", False),
         ("auroc_accurate", False),
+        ("auroc_position", False),
         ("eaurc", True),
         ("ece_cal", True),
         ("brier_cal", True),
@@ -89,6 +90,7 @@ METRIC_TEX = {
     "support_normal_err_deg": "Supp.\\ ang.",
     "ap_accurate": "AP",
     "auroc_accurate": "AUROC",
+    "auroc_position": "AUROC (pos.)",
     "eaurc": "E-AURC",
     "ece_cal": "ECE",
     "brier_cal": "Brier",

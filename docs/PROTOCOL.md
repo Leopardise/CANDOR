@@ -95,11 +95,14 @@ faces by height vs. nearest GT normal); both are gone.
 evaluated mesh:
 - `accurate`: distance to GT ≤ τ and normal within 30° of the GT normal. This
   is the label a contact certificate should predict.
+- `position`: distance to GT ≤ τ only. The normal condition of `accurate` favours
+  scores that use surface normals, such as the certificate, so AUROC against this
+  label is reported next to the main one.
 - `observed`: depth-consistent with GT surface in ≥ 1 GT view; reported for
   continuity.
 
 All metrics are face-area weighted:
-- AP and AUROC for both labels.
+- AP and AUROC for all three labels.
 - Risk–coverage: AURC and E-AURC (0 = oracle ranking) with risk =
   1 − accurate, and the same with the distance error (a sparsification /
   AUSE-type measure).
