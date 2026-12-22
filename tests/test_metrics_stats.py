@@ -106,3 +106,15 @@ def test_stats():
     assert np.isclose(c["ratio_of_means"], a.mean() / b.mean())
     adj = holm({"x": 0.01, "y": 0.04, "z": float("nan")})
     assert np.isclose(adj["x"], 0.02) and np.isclose(adj["y"], 0.04) and np.isnan(adj["z"])
+
+
+def test_isotonic_map_is_right_in_every_part_of_the_score_range():
+    # Most of the mass sits near score 1, where nearly every face is accurate; the sparse middle must survive.
+    rng = np.random.default_rng(0)
+    score = np.r_[np.zeros(1000), rng.uniform(0.3, 0.9, 4000), rng.uniform(0.97, 1.0, 35000)]
+    prob = np.where(score < 0.95, score**2, 0.995)
+    label = (rng.random(len(score)) < prob).astype(float)
+    mapped = apply_isotonic(score, *isotonic_fit(score, label))
+    for lo, hi in ((0.3, 0.5), (0.5, 0.7), (0.7, 0.9), (0.97, 1.0)):
+        part = (score >= lo) & (score < hi)
+        assert abs(mapped[part].mean() - label[part].mean()) < 0.03

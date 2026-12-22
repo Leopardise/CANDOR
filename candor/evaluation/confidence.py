@@ -214,28 +214,29 @@ def confidence_metrics(
 
 
 def isotonic_fit(
-    score: np.ndarray, label: np.ndarray, weight: np.ndarray | None = None, n_knots: int = 50
+    score: np.ndarray, label: np.ndarray, weight: np.ndarray | None = None, n_knots: int = 200
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Monotone (pool-adjacent-violators) map score -> P(accurate), returned as knots."""
+    """Monotone (pool-adjacent-violators) map score -> P(accurate), returned as knots.
+
+    Faces are first grouped into at most ``n_knots`` bins of equal weight, so that every part of the
+    score range is represented by its share of the surface; equal scores always share a bin.
+    """
     w = np.ones(len(score)) if weight is None else np.asarray(weight, dtype=np.float64)
     order = np.argsort(score, kind="stable")
-    x, y, w = score[order], label[order].astype(np.float64), w[order]
-    vals, wts, xs = [], [], []
-    for xi, yi, wi in zip(x, y, w):
-        vals.append(yi)
-        wts.append(wi)
-        xs.append(xi)
-        while len(vals) > 1 and vals[-2] > vals[-1]:
-            v2, w2 = vals.pop(), wts.pop()
-            xs.pop()
-            v1, w1 = vals.pop(), wts.pop()
-            vals.append((v1 * w1 + v2 * w2) / (w1 + w2))
-            wts.append(w1 + w2)
-    xs_arr, vals_arr = np.asarray(xs), np.asarray(vals)
-    if len(xs_arr) > n_knots:
-        pick = np.unique(np.linspace(0, len(xs_arr) - 1, n_knots).astype(int))
-        xs_arr, vals_arr = xs_arr[pick], vals_arr[pick]
-    return xs_arr, vals_arr
+    x, y, w = score[order].astype(np.float64), label[order].astype(np.float64), w[order]
+    _, first, tie = np.unique(x, return_index=True, return_inverse=True)
+    bins = np.minimum((np.cumsum(w) - w) / w.sum() * n_knots, n_knots - 1).astype(int)[first][tie]
+    _, bins = np.unique(bins, return_inverse=True)
+    mass = np.bincount(bins, w)
+    centre, mean = np.bincount(bins, w * x) / mass, np.bincount(bins, w * y) / mass
+    blocks: list[list] = []  # [mean label, weight, number of bins]
+    for v, m in zip(mean, mass):
+        blocks.append([v, m, 1])
+        while len(blocks) > 1 and blocks[-2][0] > blocks[-1][0]:
+            v2, m2, n2 = blocks.pop()
+            v1, m1, n1 = blocks.pop()
+            blocks.append([(v1 * m1 + v2 * m2) / (m1 + m2), m1 + m2, n1 + n2])
+    return centre, np.concatenate([np.full(n, v) for v, _, n in blocks])
 
 
 def apply_isotonic(score: np.ndarray, knots_x: np.ndarray, knots_y: np.ndarray) -> np.ndarray:
