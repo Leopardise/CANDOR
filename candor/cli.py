@@ -55,16 +55,16 @@ def cmd_prepare(args) -> int:
                 args.gt_mesh,
                 out / args.name,
                 args.name,
-                args.frame_step,
+                args.frame_step or 10,
                 args.max_frames,
-                args.max_side,
+                args.max_side or 640,
                 args.up,
             )
         print("wrote", scene.root, "up =", scene.up.tolist())
     elif args.dataset == "graspnet":
         from .datasets.graspnet import prepare_graspnet
 
-        scene = prepare_graspnet(args.src, args.name, out / args.name, args.frame_step, args.max_side)
+        scene = prepare_graspnet(args.src, args.name, out / args.name, args.frame_step or 4, args.max_side or 1280)
         print("wrote", scene.root)
     elif args.dataset == "images":
         from .datasets.images import prepare_images
@@ -174,9 +174,9 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--prefix", default="synth_")
     pr.add_argument("--yaw-span", type=float, default=240.0, help="synthetic: orbit coverage in degrees")
     pr.add_argument("--n-views", type=int, default=48)
-    pr.add_argument("--frame-step", type=int, default=10)
+    pr.add_argument("--frame-step", type=int, help="use every n-th image (default: graspnet 4, others 10)")
     pr.add_argument("--max-frames", type=int, default=300)
-    pr.add_argument("--max-side", type=int, default=640)
+    pr.add_argument("--max-side", type=int, help="longest image side in pixels (default: graspnet 1280, others 640)")
     pr.add_argument("--eval-threshold", type=float, default=0.01)
     pr.set_defaults(func=cmd_prepare)
 

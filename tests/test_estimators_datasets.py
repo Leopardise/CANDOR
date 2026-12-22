@@ -129,3 +129,19 @@ def test_inside_out_cameras_stay_in_open_space():
     assert np.all(np.abs(c[:, :2]).max(axis=1) >= 0.5)  # not in the pillar
     assert not np.any((np.abs(c[:, 0] - 2) < 0.75) & (np.abs(c[:, 1] - 1) < 0.5))  # not above the table
     assert np.ptp(c[:, 0]) > 3  # spread over the room
+
+
+def test_prepare_uses_the_documented_settings_of_each_dataset(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from candor import cli
+    from candor.datasets import graspnet, meshes
+
+    seen = {}
+    scene = SimpleNamespace(root=tmp_path, up=np.array([0.0, 0.0, 1.0]))
+    monkeypatch.setattr(graspnet, "prepare_graspnet", lambda *a: seen.update(graspnet=a[3:5]) or scene)
+    monkeypatch.setattr(meshes, "prepare_real", lambda *a: seen.update({a[0]: a[5:8]}) or scene)
+    common = ["--src", "s", "--name", "n", "--out", str(tmp_path)]
+    cli.main(["prepare", "graspnet", *common])
+    cli.main(["prepare", "scannet", "--gt-mesh", "m.ply", *common])
+    assert seen == {"graspnet": (4, 1280), "scannet": (10, 300, 640)}  # docs/DATASETS.md
