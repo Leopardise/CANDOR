@@ -1,4 +1,4 @@
-"""Command line: ``candor <command> ...`` (see README.md for the full protocol)."""
+"""Command line: ``candor <command> ...`` (see docs/CODE.md; protocol in docs/PROTOCOL.md)."""
 
 from __future__ import annotations
 
