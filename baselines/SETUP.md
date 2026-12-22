@@ -25,8 +25,11 @@ variables (defaults in brackets):
 
 Versions that matter on recent GPUs (tested on an NVIDIA B300, CUDA 13, PyTorch 2.14):
 
-- 2DGS needs `open3d==0.18.0`, the version it pins. With Open3D 0.20.0 its TSDF
-  fusion returns an empty mesh.
+- 2DGS needs `open3d==0.18.0` and `trimesh==4.3.2`, the versions it pins. With Open3D
+  0.20.0 its TSDF fusion returns an empty mesh, and its unbounded extraction fails with
+  trimesh 5.
+- Several scenes can share a GPU under NVIDIA MPS. Never kill a single process then:
+  a client that dies takes the others down. Rerun afterwards; finished stages are kept.
 - PyTorch 2.6 and later refuse to load full checkpoints by default. `run_sugar.sh` and
   `run_bayesrays.sh` allow it, because both only reload checkpoints they wrote themselves.
 - The rasterizers and PyTorch3D may need C++20 (`-std=c++20`) to match PyTorch's headers.
