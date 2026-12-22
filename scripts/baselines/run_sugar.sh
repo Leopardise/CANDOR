@@ -8,10 +8,12 @@ source "$(dirname "$0")/_common.sh"
 ROOT="${CANDOR_SUGAR_ROOT:-$REPO_ROOT/baselines/repos/SuGaR}"
 PY="$(command -v "${CANDOR_SUGAR_PYTHON:-python}")"
 export PATH="$(dirname "$PY"):$PATH"  # train_full_pipeline.py starts its steps with plain `python`
+export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1  # reloads its own checkpoint, which is more than plain weights (PyTorch >= 2.6)
 REG="${CANDOR_SUGAR_REG:-density}"
 REFINE="${CANDOR_SUGAR_REFINEMENT:-long}"
 KEY="candor_$("$PY" -c 'import hashlib, sys; print(hashlib.md5(sys.argv[1].encode()).hexdigest()[:12])' "$OUT")"
 LINK="$OUT/$KEY"
+rm -rf "$ROOT"/output/*/"$KEY"  # a failed rerun must not pick up the mesh of an earlier run
 rm -rf "$LINK"
 mkdir -p "$LINK"
 ln -s "$DATA/images" "$LINK/images"

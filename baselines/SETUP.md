@@ -23,6 +23,14 @@ variables (defaults in brackets):
 | Bayes' Rays | `CANDOR_BAYESRAYS_ROOT` [baselines/repos/BayesRays], `CANDOR_BAYESRAYS_PYTHON` [python; environment with nerfstudio 0.3.3], `CANDOR_BAYESRAYS_ITERS` [30000] |
 | VGGT | `CANDOR_VGGT_ROOT` [baselines/repos/vggt], `CANDOR_VGGT_PYTHON` [python], `CANDOR_VGGT_MODEL` [facebook/VGGT-1B; non-commercial weights], `CANDOR_VGGT_CHUNK` [48 images per pass] |
 
+Versions that matter on recent GPUs (tested on an NVIDIA B300, CUDA 13, PyTorch 2.14):
+
+- 2DGS needs `open3d==0.18.0`, the version it pins. With Open3D 0.20.0 its TSDF
+  fusion returns an empty mesh.
+- PyTorch 2.6 and later refuse to load full checkpoints by default. `run_sugar.sh` and
+  `run_bayesrays.sh` allow it, because both only reload checkpoints they wrote themselves.
+- The rasterizers and PyTorch3D may need C++20 (`-std=c++20`) to match PyTorch's headers.
+
 GPU selection: the pipeline passes the first id of `colmap.gpu_index` as
 `CANDOR_GPU`, which the runners export as `CUDA_VISIBLE_DEVICES`.
 

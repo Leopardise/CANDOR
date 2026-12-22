@@ -9,6 +9,7 @@ ROOT="${CANDOR_BAYESRAYS_ROOT:-$REPO_ROOT/baselines/repos/BayesRays}"
 PY="$(command -v "${CANDOR_BAYESRAYS_PYTHON:-python}")"
 BIN="$(dirname "$PY")"
 export PATH="$BIN:$PATH" PYTHONPATH="$ROOT:${PYTHONPATH:-}"
+export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1  # reloads its own checkpoint, which is more than plain weights (PyTorch >= 2.6)
 CONFIG="$OUT/model/candor/nerfacto/main/config.yml"
 cd "$OUT"
 if [[ ! -f "$OUT/unc.npy" ]]; then
