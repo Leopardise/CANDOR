@@ -1,0 +1,10 @@
+# Test splits: all methods and estimators, with the certificate calibrated on the
+# calibration split (`candor calibrate ... --out results/weights.json`).
+# The path is relative to the directory `candor run` is started from.
+methods = ["candor", "delaunay", "2dgs", "sugar", "triposr"]
+
+[certificate]
+weights_file = "results/weights.json"
+
+[eval]
+external_confidences = ["bayesrays", "vggt"]

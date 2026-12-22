@@ -4,7 +4,7 @@
 > **The results in it are not valid**: they came from a faulty evaluation and must not be cited.
 > The method has since changed too. The current code is on the [`v2`](../../tree/v2) branch.
 
-[Open the PDF](paper_preview/CANDOR_placeholder.pdf)
+[Open the PDF](paper_preview/CANDOR_placeholder.pdf) · [How the code works and how to run it](docs/CODE.md)
 
 <img src="paper_preview/page_1.png" alt="Page 1" width="100%">
 

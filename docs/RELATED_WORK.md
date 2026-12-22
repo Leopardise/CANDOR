@@ -1,66 +1,49 @@
-# Related work (required distinctions for CoRL / RSS)
+# Related work and positioning
 
-**Do not claim:** “nobody has done contact-aware or uncertainty-aware Real2Sim before.”  
-Reviewers will refute that in minutes. Use the narrower claim in
-[CLAIM.md](CLAIM.md) / [CONTACT_CERT.md](CONTACT_CERT.md).
+## What is *not* claimed
 
-## Must-cite adjacent work
+Visibility, free-space and multi-view support cues are old. They are the
+basis of visibility-based surface reconstruction, and stereo confidence
+measures have been compared systematically. The paper does not claim the cues
+as new, and does not claim to be the first uncertainty-aware reconstruction
+for grasping.
 
-### 1. Van der Merwe et al. — Learning Continuous 3D Reconstructions for Geometrically Aware Grasping (ICRA 2020)
-- **Paper:** [arXiv:1910.00983](https://arxiv.org/abs/1910.00983) · [IEEE](https://doi.org/10.1109/icra40945.2020.9196981)
-- **What they do:** Learned continuous SDF (PointSDF) from partial views; reconstruction is *coupled* into grasp success scoring and collision-constrained continuous grasp optimization.
-- **How we differ:** Their geometry prior is a **learned** reconstruction tied to a **specific grasp optimizer**. We expose **calibrated per-face certificates from classical multi-view geometry**, as a **policy-agnostic** asset property — not a grasp network embedding.
+## What is claimed
 
-### 2. GraspFoM — Reconstruction-Driven Robotic Grasping with 3D Foundation Priors
-- **Paper:** [arXiv:2606.08440](https://arxiv.org/abs/2606.08440) · [project](https://annike-val.github.io/GraspFoM/)
-- **What they do:** Shared 3D foundation latent (SAM3D) for joint reconstruction + continuous 6-DoF grasp diffusion; reconstruction-aware scorer feeds grasp supervision back into the latent.
-- **How we differ:** Contact/geometry signals are **learned foundation priors coupled to grasping**. We do **not** train a grasp model; we certify which faces of a classical mesh are observation-supported for *any* downstream contact consumer (sim collision, planning, grasp, etc.).
+1. **A verifiable contact interface.** A per-face certificate turns the
+   cues into a collision asset with a checked property: every triangle of
+   M_c is observation-supported. A do-not-contact set covers the rest. The
+   certificate applies unchanged to any mesh (2DGS, SuGaR) as a plug-in.
+2. **An evaluation of confidence for contact.** It measures whether a
+   per-face confidence predicts *geometric accuracy* (not only visibility)
+   and *grasp outcome* on ground truth. The certificate is compared at matched
+   coverage with view count, distance to the MVS cloud, Poisson density,
+   bootstrap-Poisson disagreement, Bayes' Rays, VGGT confidence, and term ablations.
 
-### 3. vMF-Contact — Uncertainty-aware Evidential Learning for Probabilistic Contact-grasp (2024)
-- **Paper:** [arXiv:2411.03591](https://arxiv.org/abs/2411.03591)
-- **What they do:** Evidential / von Mises–Fisher modeling of directional grasp uncertainty (aleatoric + epistemic) for contact grasps in clutter; auxiliary point reconstruction improves features.
-- **How we differ:** Uncertainty is **over grasp directions / contact grasps**, learned for that task. Ours is **over mesh faces** (support × MVS density × free-space), decoupled from grasp parameterization.
+## Nearest lines of work
 
-### 4. Phys2Real — Uncertainty-Aware Sim-to-Real Manipulation (ICRA-era; arXiv:2510.11689)
-- **Paper:** [arXiv:2510.11689](https://arxiv.org/abs/2510.11689) · [project](https://phys2real.github.io/)
-- **What they do:** Real→sim mesh via **3DGS + SuGaR**; uncertainty over **physical parameters** (e.g. CoM) via VLM priors + interactive ensemble fusion for RL policies.
-- **How we differ:** They treat geometry reconstruction as a (often completed) asset, then put uncertainty on **dynamics parameters** for a **conditioned policy**. We put uncertainty on **geometry itself** (what was actually seen), and ask whether visual/geo metrics correlate with contact fidelity — independent of any RL/VLM loop.
+| Line | Representative work | Relation |
+|---|---|---|
+| Visibility-based surface reconstruction | Labatut et al., ICCV 2007; Jancosek & Pajdla, CVPR 2011 and "Exploiting visibility information in surface reconstruction to preserve weakly supported surfaces", 2014 | Free-space / visibility used to *build* a surface (graph cut over a Delaunay tetrahedralisation), keeping weakly supported surfaces. CANDOR uses the same evidence *after* reconstruction to decide which faces may be touched. COLMAP's Delaunay mesher is run as a baseline, with and without the certificate. |
+| Stereo / MVS confidence measures | Hu & Mordohai, TPAMI 2012; COLMAP geometric consistency (Schönberger et al., ECCV 2016) | Per-pixel confidence of depth estimates. CANDOR aggregates per-view depth agreement per *mesh face*, including faces Poisson created with no depth support. |
+| Uncertainty for grasping over shape completion | Lundell, Verdoja & Kyrki, IROS 2019 (MC-dropout shape completion); Van der Merwe et al., ICRA 2020 | Learned completion with uncertainty, sampled and passed to a grasp planner. CANDOR does not complete shape: it marks what was not observed and abstains there. |
+| Post-hoc, training-free uncertainty for neural fields | Goli et al., Bayes' Rays, CVPR 2024 | Perturbation-based spatial uncertainty for a trained NeRF. Run with its official code and compared on the same faces. `bootstrap_poisson` is the analogous perturbation baseline for the classical pipeline. |
+| Learned reconstruction confidence | Wang et al., VGGT, CVPR 2025 | Per-pixel confidence of a feed-forward model. Transferred to the faces each view sees and compared. |
+| Learned confidence coupled to a grasp model | vMF-Contact (arXiv:2411.03591); GraspFoM (arXiv:2606.08440) | Uncertainty over grasp directions or a foundation latent, trained with the grasp model. CANDOR's score is policy-agnostic and per face. Not run: they give no confidence for the faces of a given mesh. |
+| Real2Sim with uncertainty on dynamics | Phys2Real (arXiv:2510.11689) | Uncertainty on physical parameters; geometry from 3DGS + SuGaR is taken as given. CANDOR targets the geometry. |
+| Mesh extraction from Gaussian splatting | 2DGS (Huang et al., SIGGRAPH 2024); SuGaR (Guédon & Lepetit, CVPR 2024) | Baselines, run from the same images and poses. |
+| Single-image generative reconstruction | TripoSR (Tochilkin et al., 2024) | Negative control: plausible geometry that was never observed. |
+| Selective prediction and calibration | Geifman & El-Yaniv, NeurIPS 2017; Geifman et al., ICLR 2019 (AURC, E-AURC); Guo et al., ICML 2017 (ECE); Ilg et al., ECCV 2018 (sparsification) | Source of the confidence metrics. |
 
-## Table R1 — Capability matrix
+## One-paragraph positioning (for the introduction)
 
-Canonical copy: [`experiments/paper/tables/R1_capability.md`](../experiments/paper/tables/R1_capability.md).
-
-| Method | Uncertainty source | Coupled to policy / FM? | Classical multi-view cert? | Isolates Chamfer↑ vs contact↓? |
-|--------|--------------------|-------------------------|----------------------------|--------------------------------|
-| Van der Merwe’20 | learned SDF / grasp success | yes (grasp opt) | no | no |
-| GraspFoM | foundation recon + grasp scorer | yes (grasp diffusion) | no | no |
-| vMF-Contact | evidential vMF on grasp dirs | yes (contact grasp) | no | no |
-| Phys2Real | VLM+ensemble on **dynamics** (CoM) | yes (RL); geo via SuGaR | no | no |
-| **Ours** | multi-view support × MVS × free-space | **no** | **yes** | **yes** (TripoSR neg. control) |
-| 2DGS / SuGaR / TripoSR | n/a or fill-in | n/a | no | TripoSR = E0 negative control |
-
-## Table R2 — Literature-reported numbers (not re-run)
-
-Canonical copy: [`experiments/paper/tables/R2_literature_reported.md`](../experiments/paper/tables/R2_literature_reported.md) · JSON: [`adjacent_results.json`](adjacent_results.json).
-
-Headline figures only — **do not** merge into Table E0 Chamfer/contact columns:
-
-| Method | Primary reported result (from paper) |
-|--------|--------------------------------------|
-| Van der Merwe’20 | YCB PointSDF IoU≈0.57; real Reconstruction-Grasping ≈48% |
-| GraspFoM | GraspNet Novel AP **54.32**; recon CD **2.74** / F1 96.08 |
-| vMF-Contact | Real recon+unc success ID **72.7%** / OOD **65.0%**; clearing **88.9%** |
-| Phys2Real | T-block top **57%** vs DR 23%; bottom **100%** vs DR 79%; hammer ~15% faster |
-| Ours | See **Table E0** (measured on our protocol) |
-
-## Other nearby lines (cite briefly)
-
-| Line | Example | Distinction |
-|------|---------|-------------|
-| Photoreal Real2Sim (GS+mesh hybrids) | Re³Sim, VR-Robo, SplatSim, TwinAligner | Optimize appearance + usable mesh; rarely isolate Chamfer↑ vs contact↓ |
-| Generative / feedforward I2-3D | TripoSR, InstantMesh | Invent unobserved geometry — our killer negative control |
-| Classical SfM/MVS+Poisson | COLMAP, OpenMVS, Screened Poisson | Strong geometry; no contact-relevant certificate API |
-
-## Positioning sentence (paste into intro)
-
-> Prior contact-aware reconstruction (Van der Merwe et al., GraspFoM) and uncertainty-aware grasping / sim-to-real (vMF-Contact, Phys2Real) both rely on **learned confidence signals coupled to a specific downstream policy or foundation model**. We instead show that **calibrated, per-face contact-relevant uncertainty is already latent in classical multi-view geometric pipelines** — and that exposing it as an **explicit certificate, decoupled from any particular grasping method**, changes what “reconstruction quality” should mean for robotics.
+> Visibility and free-space reasoning are standard tools for *building*
+> surfaces from multi-view stereo. Learned shape completion with uncertainty
+> has been used to make grasp planning robust to unseen geometry. We study a
+> different interface. Given any reconstructed mesh, which of its faces did
+> the cameras actually observe, and does restricting contact to those faces
+> change what a robot would do? We answer with a per-face certificate built
+> from multi-view evidence and an asset split whose collision mesh is
+> verifiably observation-supported. A benchmark compares the certificate with
+> training-free alternative confidence signals on geometric accuracy and on
+> ground-truth grasp outcome.
