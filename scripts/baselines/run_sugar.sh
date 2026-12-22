@@ -6,7 +6,8 @@
 #      CANDOR_SUGAR_REFINEMENT (short | medium | long; default long, the official default).
 source "$(dirname "$0")/_common.sh"
 ROOT="${CANDOR_SUGAR_ROOT:-$REPO_ROOT/baselines/repos/SuGaR}"
-PY="${CANDOR_SUGAR_PYTHON:-python}"
+PY="$(command -v "${CANDOR_SUGAR_PYTHON:-python}")"
+export PATH="$(dirname "$PY"):$PATH"  # train_full_pipeline.py starts its steps with plain `python`
 REG="${CANDOR_SUGAR_REG:-density}"
 REFINE="${CANDOR_SUGAR_REFINEMENT:-long}"
 KEY="candor_$("$PY" -c 'import hashlib, sys; print(hashlib.md5(sys.argv[1].encode()).hexdigest()[:12])' "$OUT")"
