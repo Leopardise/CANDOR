@@ -49,7 +49,9 @@ starts from. No baseline sees `gt/`, and none is initialised from GT points.
 
 2DGS's README recommends `--depth_ratio 1` for bounded scenes and 0 for
 unbounded ones. The pipeline sets it from `bounded` in `scene.json`: 1 for
-tabletops, 0 for rooms.
+tabletops, 0 for rooms. Rooms also use its unbounded mesh extraction
+(`--unbounded --mesh_res 1024`), because the default bounded one drops all surface
+beyond twice the smallest camera distance (about 1 m in Replica).
 
 The visibility Delaunay baseline is COLMAP's `delaunay_mesher` and needs a COLMAP
 built with CGAL; `candor doctor` reports whether it is there. Bayes' Rays and VGGT

@@ -94,8 +94,14 @@ class TwoDGS(ScriptMethod):
     script = "2dgs"
 
     def env(self, inp: MethodInput) -> dict[str, str]:
-        # 2DGS documents median depth (1) for bounded scenes and mean depth (0) for large ones.
-        return {**super().env(inp), "CANDOR_2DGS_DEPTH_RATIO": "1" if inp.bounded else "0"}
+        # As 2DGS documents: median depth (1) and bounded meshing for tabletops, mean depth (0) and
+        # unbounded meshing for rooms. Bounded meshing drops everything beyond twice the smallest
+        # camera distance, which is about 1 m in a room.
+        return {
+            **super().env(inp),
+            "CANDOR_2DGS_DEPTH_RATIO": "1" if inp.bounded else "0",
+            "CANDOR_2DGS_UNBOUNDED": "0" if inp.bounded else "1",
+        }
 
 
 @register
