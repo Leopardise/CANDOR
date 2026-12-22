@@ -38,7 +38,9 @@ def test_grasps_on_gt_succeed_and_hallucinated_ones_fail():
 
     # a certificate that rejects the slab turns into a policy that never grasps it
     face_scores = np.r_[np.ones(gt.n_faces), np.zeros(recon.n_faces - gt.n_faces)]
-    conf = patch_confidence(face_scores, patch_faces(recon, grasps, cfg.gripper.pad_radius))
+    conf = patch_confidence(
+        face_scores, recon.face_areas(), patch_faces(recon, grasps, cfg.gripper.pad_radius), cfg.pad_area_tolerance
+    )
     assert np.all(conf[on_slab] == 0.0)
     certified = policy_metrics(grasps, out, "certified", conf, 0.5, cfg.nms_radius, (1, 5))
     assert certified["success_at_5"] == 1.0 and certified["frac_no_contact"] == 0.0
@@ -59,3 +61,14 @@ def test_lift_test():
     air = top.subset(np.arange(2))
     air.center = air.center + np.array([0.0, 0.0, 0.3])
     assert not lift_test(objects, air, cfg.gripper, UP)["success"].any()
+
+
+def test_patch_confidence_does_not_depend_on_triangulation():
+    pad = lambda n: [(np.arange(n), np.arange(n))]  # noqa: E731
+    for n in (100, 1000):  # the same 3% of bad area, in a coarse and in a fine mesh
+        scores = np.where(np.arange(n) < 0.03 * n, 0.0, 0.9)
+        assert patch_confidence(scores, np.full(n, 1.0 / n), pad(n), 0.05)[0] == 0.9
+        assert patch_confidence(scores, np.full(n, 1.0 / n), pad(n), 0.0)[0] == 0.0  # the strict minimum
+    scores = np.where(np.arange(100) < 10, 0.0, 0.9)  # 10% bad area is too much, on either pad
+    good = np.arange(10, 100)
+    assert patch_confidence(scores, np.ones(100), [(good, np.arange(100))], 0.05)[0] == 0.0

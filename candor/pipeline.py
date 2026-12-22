@@ -385,7 +385,11 @@ def stage_grasp(run: SceneRun) -> None:
         with ResourceMonitor(cfg.colmap.gpu_index) as mon:
             grasps = plan_grasps(mesh, cfg.grasp, up=run.scene.up)
         pads = patch_faces(mesh, grasps, cfg.grasp.gripper.pad_radius)
-        conf = {f"conf__{k}": patch_confidence(v, pads) for k, v in _all_confidences(d).items()}
+        areas = mesh.face_areas()
+        conf = {
+            f"conf__{k}": patch_confidence(v, areas, pads, cfg.grasp.pad_area_tolerance)
+            for k, v in _all_confidences(d).items()
+        }
         np.savez_compressed(d / "grasps.npz", **grasps.to_npz_dict(), **conf)
         dump_json(d / "grasp.json", {"key": key, "n_grasps": len(grasps), "resources": mon.result})
 

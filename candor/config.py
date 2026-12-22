@@ -139,6 +139,7 @@ class GraspConfig:
     n_approaches: int = 8
     max_candidates: int = 1500  # antipodal pairs that get a full collision check
     nms_radius: float = 0.015
+    pad_area_tolerance: float = 0.05  # a pad is confident at tau if 95% of its area scores at least tau
     topk: tuple[int, ...] = (1, 5, 10, 25)
     seed: int = 0
 

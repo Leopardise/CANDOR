@@ -130,8 +130,10 @@ that coverage. The estimators:
 - Planner: antipodal pairs within the friction cone (μ = 0.5), width ≤ 8 cm.
   The approach must be collision-free for a box model of a Panda-like hand,
   including a 6 cm straight-line approach sweep, against the *whole* mesh.
-- Patch confidence: the minimum face score within the pad radius (8 mm) of
-  either contact.
+- Patch confidence: the face score that 95% of the area within the pad radius
+  (8 mm) of a contact reaches, for the worse of the two pads. The rule is the same
+  for every estimator. It replaced the minimum over faces, which depends on how
+  finely a mesh is triangulated, after inspecting calibration scenes only.
 - Policies, per mesh:
   - `quality`: antipodal quality only, i.e. what the mesh alone offers; for
     `candor/M_v` this is the classical pipeline.

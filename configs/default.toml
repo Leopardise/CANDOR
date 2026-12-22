@@ -33,6 +33,7 @@ close_holes_max_faces = 0         # no uncertified faces are ever added to M_c
 [grasp]
 n_seeds = 6000
 nms_radius = 0.015
+pad_area_tolerance = 0.05         # a pad needs 95% of its area at or above the threshold (all estimators)
 
 [grasp.gripper]
 max_width = 0.08

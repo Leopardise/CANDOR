@@ -8,11 +8,11 @@ Planning (on any mesh, policy-free):
   3. pick a collision-free approach direction for the full gripper (fingers,
      palm, and the approach sweep) against the *whole* mesh, so uncertified
      geometry still counts as an obstacle;
-  4. score each grasp with a contact-patch confidence: the minimum
-     face score within the finger-pad radius around each contact.
+  4. score each grasp with a contact-patch confidence: the face score that
+     95% of the area under a finger pad reaches, for the worse of the two pads.
 
 A grasp is *confident* when its patch confidence is >= the certificate
-threshold, i.e. both finger pads land on certified surface only. CANDOR's
+threshold, i.e. at least 95% of each finger pad lands on certified surface. CANDOR's
 grasp policy is: rank confident grasps by antipodal quality; abstain if none.
 
 The same jaw-closing simulation is used to verify grasps on the ground-truth
@@ -315,19 +315,33 @@ def plan_grasps(mesh: TriMesh, cfg: GraspConfig, up: np.ndarray | None = None) -
     )
 
 
-def patch_faces(mesh: TriMesh, grasps: Grasps, pad_radius: float) -> list[np.ndarray]:
-    """Faces under each grasp's two finger pads: within ``pad_radius`` of a contact, plus the contact faces."""
+def patch_faces(mesh: TriMesh, grasps: Grasps, pad_radius: float) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Faces under each grasp's two finger pads: within ``pad_radius`` of the contact, plus the contact face."""
     tree = cKDTree(mesh.face_centers())
-    sets = []
-    for i in range(len(grasps)):
-        ids = tree.query_ball_point(grasps.contacts[i], pad_radius)
-        sets.append(np.unique(np.concatenate([grasps.contact_faces[i], *(np.asarray(x, dtype=np.int64) for x in ids)])))
-    return sets
+    return [
+        tuple(
+            np.unique(np.append(np.asarray(ids, dtype=np.int64), grasps.contact_faces[i][side]))
+            for side, ids in enumerate(tree.query_ball_point(grasps.contacts[i], pad_radius))
+        )
+        for i in range(len(grasps))
+    ]
 
 
-def patch_confidence(face_scores: np.ndarray, pads: list[np.ndarray]) -> np.ndarray:
-    """Grasp confidence = the minimum face score under either finger pad."""
-    return np.array([float(face_scores[f].min()) for f in pads]) if pads else np.zeros(0)
+def _area_quantile(scores: np.ndarray, areas: np.ndarray, q: float) -> float:
+    """Largest score that at least ``1 - q`` of the area reaches (q = 0: the minimum)."""
+    order = np.argsort(scores, kind="stable")
+    cum = np.cumsum(areas[order])
+    return float(scores[order][min(np.searchsorted(cum, q * cum[-1], side="right"), len(order) - 1)])
+
+
+def patch_confidence(
+    face_scores: np.ndarray, face_areas: np.ndarray, pads: list[tuple[np.ndarray, np.ndarray]], q: float
+) -> np.ndarray:
+    """Grasp confidence: the score that ``1 - q`` of the area under a pad reaches, for the worse of the two pads.
+
+    An area fraction does not depend on how finely the mesh is triangulated; the minimum over faces does.
+    """
+    return np.array([min(_area_quantile(face_scores[f], face_areas[f], q) for f in pad) for pad in pads])
 
 
 def rank_grasps(

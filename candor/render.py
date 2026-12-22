@@ -32,7 +32,8 @@ class ProceduralTexture:
         wl = np.exp(rng.uniform(np.log(self.min_wavelength), np.log(self.max_wavelength), self.n_waves))
         self._k = unit(rng.normal(size=(self.n_waves, 3))) * (2 * np.pi / wl)[:, None]
         self._phase = rng.uniform(0, 2 * np.pi, self.n_waves)
-        self._amp = wl / wl.sum()
+        # Equal amplitudes: fine detail is as strong as coarse, so that feature matching has something to match.
+        self._amp = np.full(self.n_waves, np.linalg.norm(wl / wl.sum()) / np.sqrt(self.n_waves))
         self._palette_rng_seed = int(rng.integers(1 << 31))
 
     def palette(self, label: int) -> tuple[np.ndarray, np.ndarray]:
