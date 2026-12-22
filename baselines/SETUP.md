@@ -1,37 +1,67 @@
-# Baseline setup
+# Baselines
 
-CANDOR is compared against three neural/generative baselines: 2D Gaussian
-Splatting, SuGaR, and TripoSR. Their upstream source is not vendored in
-this repo (to respect upstream licensing and keep this repo small); instead,
-clone each at the exact commit we evaluated against and apply our small
-compatibility patch.
+The baselines are run from their official code. They are not vendored:
+`scripts/baselines/install_baselines.sh` clones them into `baselines/repos/`
+(git-ignored), applies the small compatibility patches in `baselines/patches/`,
+checks out a fixed commit of each, and records it in `baselines/repos/VERSIONS.txt`. Report
+those commits in the paper.
 
-| Baseline | Upstream | Pinned commit | Patch |
-|---|---|---|---|
-| 2D Gaussian Splatting | hbb1/2d-gaussian-splatting | 335ad61 | PATCHES/2d_gaussian_splatting.patch |
-| SuGaR | Anttwo/sugar | 7c10c4a | PATCHES/sugar.patch |
-| TripoSR | VAST-AI-Research/TripoSR | 107cefd | PATCHES/triposr.patch |
-| Gaussian Splatting (SuGaR dependency) | graphdeco-inria/gaussian-splatting | 54c035f | none |
+```bash
+bash scripts/baselines/install_baselines.sh
+candor doctor          # reports which baseline repositories are found
+```
 
-## Clone + patch
+Each baseline needs its own Python environment with its CUDA extensions;
+follow the upstream README. Point CANDOR at the environments with these
+variables (defaults in brackets):
 
-    cd baselines/
-    git clone https://github.com/hbb1/2d-gaussian-splatting.git
-    (cd 2d-gaussian-splatting && git checkout 335ad61 && git apply ../PATCHES/2d_gaussian_splatting.patch)
-    git clone https://github.com/Anttwo/sugar.git
-    (cd sugar && git checkout 7c10c4a && git apply ../PATCHES/sugar.patch)
-    git clone https://github.com/VAST-AI-Research/TripoSR.git
-    (cd TripoSR && git checkout 107cefd && git apply ../PATCHES/triposr.patch)
-    git clone https://github.com/graphdeco-inria/gaussian-splatting.git
-    (cd gaussian-splatting && git checkout 54c035f)
-    ln -sfn ../gaussian-splatting sugar/gaussian_splatting
+| Method | Variables |
+|---|---|
+| 2DGS | `CANDOR_2DGS_ROOT` [baselines/repos/2d-gaussian-splatting], `CANDOR_2DGS_PYTHON` [python], `CANDOR_2DGS_ITERS` [30000] |
+| SuGaR | `CANDOR_SUGAR_ROOT` [baselines/repos/SuGaR], `CANDOR_SUGAR_PYTHON` [python], `CANDOR_SUGAR_REG` [density], `CANDOR_SUGAR_REFINEMENT` [long] |
+| TripoSR | `CANDOR_TRIPOSR_ROOT` [baselines/repos/TripoSR], `CANDOR_TRIPOSR_PYTHON` [python], `CANDOR_TRIPOSR_MODEL` [stabilityai/TripoSR] |
+| Bayes' Rays | `CANDOR_BAYESRAYS_ROOT` [baselines/repos/BayesRays], `CANDOR_BAYESRAYS_PYTHON` [python; environment with nerfstudio 0.3.3], `CANDOR_BAYESRAYS_ITERS` [30000] |
+| VGGT | `CANDOR_VGGT_ROOT` [baselines/repos/vggt], `CANDOR_VGGT_PYTHON` [python], `CANDOR_VGGT_MODEL` [facebook/VGGT-1B; non-commercial weights], `CANDOR_VGGT_CHUNK` [48 images per pass] |
 
-Then install each baseline's own submodules/CUDA ops per their own README,
-or run scripts/baselines/01_install_baselines.sh.
+GPU selection: the pipeline passes the first id of `colmap.gpu_index` as
+`CANDOR_GPU`, which the runners export as `CUDA_VISIBLE_DEVICES`.
 
-## Why these patches exist
+## What each baseline receives
 
-The benchmark protocol hands every method (ours and baselines) an identical,
-externally-prepared COLMAP sparse model and posed image set
-(scripts/baselines/00_prepare_*), so the patches are small compatibility
-shims, not changes to the methods' core algorithms. See each .patch file.
+The pipeline (`candor/methods/external.py`) gives every baseline
+`OUT/data/images` and `OUT/data/sparse/0`. These are the undistorted images
+and the PINHOLE COLMAP model (SfM points included) that CANDOR's own MVS
+starts from. No baseline sees `gt/`, and none is initialised from GT points.
+
+| Method | Runner | Output used |
+|---|---|---|
+| 2DGS | `run_2dgs.sh`: `train.py`, then `render.py` (TSDF fusion) | `fuse_post.ply` (else `fuse.ply`) |
+| SuGaR | `run_sugar.sh`: `train_full_pipeline.py` with the regulariser and refinement time above | refined `.obj` |
+| TripoSR | `run_triposr.sh`: `run.py` on the middle input image | `mesh.obj`, then placed by scaled ICP against the SfM points seen in that image |
+
+2DGS's README recommends `--depth_ratio 1` for bounded scenes and 0 for
+unbounded ones. The pipeline sets it from `bounded` in `scene.json`: 1 for
+tabletops, 0 for rooms.
+
+The visibility Delaunay baseline is COLMAP's `delaunay_mesher` and needs a COLMAP
+built with CGAL; `candor doctor` reports whether it is there. Bayes' Rays and VGGT
+are confidence estimators, not meshes: they are read at the faces of the mesh
+being evaluated (`candor/estimators.py`).
+
+## The patches
+
+They change no algorithm; they only make the official code run with current
+dependencies.
+
+| Patch | Change |
+|---|---|
+| `2d_gaussian_splatting.patch` | a logging failure in `training_report` no longer aborts training; image logging works with matplotlib ≥ 3.8 (no `tostring_rgb`) |
+| `sugar.patch` | compatibility with newer `diff-gaussian-rasterization`: pass `antialiasing=False` and accept its extra return value |
+| `triposr.patch` | lazy import of the texture baker; scikit-image marching cubes when `torchmcubes` is unavailable; config loading from a local model directory without network access |
+
+## Failures
+
+A baseline that exits non-zero or writes no mesh is recorded as failed for
+that scene (`work/methods/<name>/method.json`, the log next to it, and
+`failures.csv` after `candor aggregate`). It is never silently dropped or
+replaced. Aggregates state the number of scenes they cover.

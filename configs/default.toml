@@ -1,0 +1,49 @@
+# Default CANDOR benchmark configuration. Every key mirrors a field of
+# candor/config.py (unknown keys are rejected). Values shown are the defaults.
+
+protocol = "known_poses"          # "known_poses" (dataset poses, SfM triangulation) | "sfm" (full SfM + Sim3 alignment)
+methods = ["candor", "delaunay", "2dgs", "sugar"]
+physics = false                   # MuJoCo lift test (synthetic scenes); enable with `candor run --physics`
+
+[colmap]
+use_gpu = true
+gpu_index = "0"
+# VRAM: PatchMatch memory grows with pm_max_image_size; `candor doctor` suggests a value per GPU.
+pm_max_image_size = 1200
+pm_geom_consistency = true
+
+[poisson]
+depth = 10
+density_trim_quantile = 0.02
+
+[certificate]
+w_support = 0.45
+w_density = 0.35
+w_normal = 0.15
+w_freespace = 0.20
+threshold = 0.45
+min_support_views = 2
+evidence = "auto"                 # PatchMatch depth maps when present, else a z-buffer of the fused cloud
+weights_file = ""                 # set to the JSON written by `candor calibrate` for test runs
+
+[split]
+collision_mode = "subset"         # M_c = certified faces of M_v (guarantee tolerance 0)
+close_holes_max_faces = 0         # no uncertified faces are ever added to M_c
+
+[grasp]
+n_seeds = 6000
+nms_radius = 0.015
+
+[grasp.gripper]
+max_width = 0.08
+pad_radius = 0.008
+friction = 0.5
+
+[eval]
+bbox_margin = 0.05
+support_up_angle_deg = 20.0
+accurate_normal_deg = 30.0
+strict_ratio = 0.4                # second label at 0.4x the distance threshold
+confidence_baselines = ["random", "view_count", "support_only", "cloud_distance", "poisson_density", "bootstrap_poisson"]
+bootstrap_meshes = 5
+external_confidences = []         # "bayesrays", "vggt" (GPU, see baselines/SETUP.md)

@@ -1,0 +1,83 @@
+"""External estimators (frame conversions and read-out) and the GraspNet-1Billion loader, on fake data."""
+
+import numpy as np
+import trimesh
+
+from candor.camera import orbit_cameras, rotmat_to_qvec
+from candor.config import CertificateConfig
+from candor.datasets.graspnet import prepare_graspnet
+from candor.estimators import bayesrays_queries, bayesrays_scores, vggt_scores, write_nerfstudio_dataset
+from candor.geometry import TriMesh
+from candor.io import load_json, save_image, save_mesh
+
+UP = np.array([0.0, 0.0, 1.0])
+
+
+def _box_and_cameras():
+    box = trimesh.creation.box(extents=[0.1, 0.1, 0.1]).subdivide().subdivide()
+    mesh = TriMesh(np.asarray(box.vertices) + [1.0, 2.0, 3.0], np.asarray(box.faces))
+    cams = orbit_cameras(np.array([1.0, 2.0, 3.0]), 0.5, UP, 8, 64, 48, 50.0, yaw_span_deg=90, pitch_deg=30.0)
+    return mesh, cams
+
+
+def test_nerfstudio_poses_and_queries_share_one_frame(tmp_path):
+    mesh, cams = _box_and_cameras()
+    frames = load_json(write_nerfstudio_dataset(cams, tmp_path, tmp_path / "ns"))["frames"]
+    c2w = np.array([f["transform_matrix"] for f in frames])
+    assert np.isclose(np.abs(c2w[:, :3, 3]).max(), 1.0)
+    # projecting a normalised query with the OpenGL pose must hit the pixel of the original camera
+    q = bayesrays_queries(mesh, cams).astype(float)
+    for cam, T in zip(cams, c2w):
+        x = (q - T[:3, 3]) @ T[:3, :3] * [1, -1, -1]
+        uv = x[:, :2] / x[:, 2:] * [cam.K[0, 0], cam.K[1, 1]] + cam.K[:2, 2]
+        assert np.allclose(uv, cam.project(mesh.face_centers())[0], atol=1e-2)
+
+
+def test_bayesrays_scores_decrease_with_uncertainty():
+    s = bayesrays_scores(np.array([-12.0, -3.0, 0.0, 6.0]))
+    assert np.allclose(s, [1.0, 1.0, 2 / 3, 0.0])
+
+
+def test_vggt_scores_follow_visibility(tmp_path):
+    mesh, cams = _box_and_cameras()
+    for cam in cams:
+        np.save(tmp_path / f"{cam.name}.npy", np.full((24, 32), 5.0))  # any resolution
+    s = vggt_scores(mesh, cams, tmp_path, spacing=0.002, cfg=CertificateConfig())
+    n = mesh.face_normals()
+    top = s[n[:, 2] > 0.9]  # seen: 1 - 1/5, except where a 2-pixel z-buffer misses a silhouette face
+    assert np.mean(np.isclose(top, 0.8)) > 0.9 and np.all(np.isclose(top, 0.8) | (top == 0.0))
+    assert np.all(s[n[:, 2] < -0.9] == 0.0)  # bottom: never seen
+
+
+def test_graspnet_scene_is_in_the_table_frame(tmp_path):
+    cams = orbit_cameras(np.zeros(3), 0.6, UP, 4, 64, 48, 60.0, yaw_span_deg=90)
+    c2w = []
+    for cam in cams:
+        T = np.eye(4)
+        T[:3, :3], T[:3, 3] = cam.R.T, cam.center
+        c2w.append(T)
+    src = tmp_path / "gn" / "scenes" / "scene_0100" / "realsense"
+    for i in range(4):
+        save_image(src / "rgb" / f"{i:04d}.png", np.zeros((48, 64, 3)))
+    np.save(src / "cam0_wrt_table.npy", c2w[0])
+    np.save(src / "camera_poses.npy", np.array([np.linalg.inv(c2w[0]) @ T for T in c2w]))
+    np.save(src / "camK.npy", cams[0].K)
+    obj = np.eye(4)
+    obj[:3, 3] = [0.1, -0.05, 0.02]  # resting on the table
+    pose = np.linalg.inv(c2w[0]) @ obj
+    q, t = rotmat_to_qvec(pose[:3, :3]), pose[:3, 3]
+    (src / "annotations").mkdir()
+    (src / "annotations" / "0000.xml").write_text(
+        f"<scene><obj><obj_id>7</obj_id><obj_name>a</obj_name><obj_path>a</obj_path>"
+        f"<pos_in_world>{t[0]} {t[1]} {t[2]}</pos_in_world>"
+        f"<ori_in_world>{q[0]} {q[1]} {q[2]} {q[3]}</ori_in_world></obj></scene>"
+    )
+    box = trimesh.creation.box(extents=[0.04, 0.04, 0.04])
+    save_mesh(tmp_path / "gn" / "models" / "007" / "nontextured.ply", TriMesh(box.vertices, box.faces))
+    scene = prepare_graspnet(tmp_path / "gn", "scene_0100", tmp_path / "out", frame_step=1)
+    gt, labels = scene.gt_mesh(), scene.gt_face_labels()
+    assert len(labels) == gt.n_faces and scene.bounded
+    centre = gt.submesh(labels == 1).vertices.mean(axis=0)
+    assert np.allclose(centre, [0.1, -0.05, 0.02], atol=1e-4)
+    for cam, ref in zip(scene.gt_cameras(), cams):
+        assert np.allclose(cam.center, ref.center, atol=1e-6) and np.allclose(cam.R, ref.R, atol=1e-6)

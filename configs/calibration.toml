@@ -1,0 +1,6 @@
+# Calibration split: CANDOR's mesh only, with every confidence estimator, so that
+# `candor calibrate` can fit one score -> P(accurate) map per estimator.
+methods = ["candor"]
+
+[eval]
+external_confidences = ["bayesrays", "vggt"]

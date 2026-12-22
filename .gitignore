@@ -2,39 +2,35 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
+build/
+dist/
 .venv/
 .conda/
+.pytest_cache/
+.ruff_cache/
 
-# Secrets
-configs/secrets.env
+# Data and results (regenerate with `candor prepare` / `candor run` / `candor aggregate`)
+data/
+results/
+work/
+*.ply
+*.obj
+*.npz
+*.npy
 
-# Logs / OS
+# Baseline repositories (cloned by scripts/baselines/install_baselines.sh)
+baselines/repos/
+
+# Unpublished paper draft (kept in Overleaf; anonymous review)
+paper/
+
+# Secrets and machine-specific settings
+*.env
+!*.env.example
+configs/local*.toml
+
+# Logs / OS / editors
 *.log
 .DS_Store
-
-# Legacy real2sim/Buddha scripts not relevant to the CANDOR benchmark
-# (kept out of the public tree; they reference dataset/raw + outputs/mesh
-# which are not part of this repo). See README.md for the CANDOR quickstart.
-scripts/run_buddha.sh
-scripts/run_contact_cert_buddha.sh
-scripts/generate_pipeline_pdf.py
-
-# Regenerable large binaries: everything under outputs/ except the curated
-# json/md/png result summaries we explicitly keep (see README "Repository
-# layout"). Re-run the relevant scripts/ to regenerate these locally.
-outputs/**/*.ply
-outputs/**/*.npz
-outputs/**/*.npy
-outputs/**/*.obj
-outputs/**/*.mtl
-outputs/**/assets/
-outputs/**/depth_gt_raycast/
-outputs/baselines_compare/datasets/
-outputs/baselines_compare/parallel_logs/
-outputs/baselines_compare/compare/*/
-
-# Vendored baseline source is never committed -- see baselines/SETUP.md
-baselines/sugar/
-baselines/TripoSR/
-baselines/gaussian-splatting/
-baselines/2d-gaussian-splatting/
+.idea/
+.vscode/
