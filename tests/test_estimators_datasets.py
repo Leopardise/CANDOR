@@ -1,11 +1,14 @@
 """External estimators (frame conversions and read-out) and the GraspNet-1Billion loader, on fake data."""
 
+import struct
+
 import numpy as np
 import trimesh
 
 from candor.camera import orbit_cameras, rotmat_to_qvec
 from candor.config import CertificateConfig
 from candor.datasets.graspnet import prepare_graspnet
+from candor.datasets.meshes import scannet_frames
 from candor.estimators import bayesrays_queries, bayesrays_scores, vggt_scores, write_nerfstudio_dataset
 from candor.geometry import TriMesh
 from candor.io import load_json, save_image, save_mesh
@@ -81,3 +84,31 @@ def test_graspnet_scene_is_in_the_table_frame(tmp_path):
     assert np.allclose(centre, [0.1, -0.05, 0.02], atol=1e-4)
     for cam, ref in zip(scene.gt_cameras(), cams):
         assert np.allclose(cam.center, ref.center, atol=1e-6) and np.allclose(cam.R, ref.R, atol=1e-6)
+
+
+def test_scannet_sens_file_and_export_agree(tmp_path):
+    rng = np.random.default_rng(0)
+    K = np.eye(4)
+    K[:3, :3] = [[50.0, 0, 32], [0, 50, 24], [0, 0, 1]]
+    export = tmp_path / "export"
+    for d in ("color", "pose", "intrinsic"):
+        (export / d).mkdir(parents=True)
+    np.savetxt(export / "intrinsic" / "intrinsic_color.txt", K)
+    frames = b""
+    for i in range(12):
+        T = np.eye(4)
+        T[:3, 3] = rng.random(3)
+        if i == 5:
+            T[:] = -np.inf  # tracking lost
+        save_image(export / "color" / f"{i}.jpg", rng.random((48, 64, 3)))
+        np.savetxt(export / "pose" / f"{i}.txt", T)
+        rgb, depth = (export / "color" / f"{i}.jpg").read_bytes(), b"x" * (i + 1)
+        frames += struct.pack("<16f4Q", *T.reshape(-1), 0, 0, len(rgb), len(depth)) + rgb + depth
+    header = struct.pack("<IQ4s", 4, 4, b"test") + struct.pack("<64f", *K.reshape(-1), *np.eye(4).reshape(-1).repeat(3))
+    header += struct.pack("<ii4IfQ", 2, 1, 64, 48, 8, 6, 1000.0, 12)
+    sens = tmp_path / "scan.sens"
+    sens.write_bytes(header + frames)
+    a, b = list(scannet_frames(sens, 5, 0)), list(scannet_frames(export, 5, 0))
+    assert [c.name for c, _ in a] == [c.name for c, _ in b] == ["0.jpg", "10.jpg"]
+    for (ca, ia), (cb, ib) in zip(a, b):
+        assert np.allclose(ca.center, cb.center, atol=1e-6) and np.allclose(ca.K, cb.K) and np.array_equal(ia, ib)

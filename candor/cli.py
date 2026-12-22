@@ -160,7 +160,10 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("dataset", choices=("synthetic", "graspnet", "scannet", "replica", "images"))
     pr.add_argument("--out", required=True)
     pr.add_argument("--name", help="scene name (graspnet/scannet/replica/images)")
-    pr.add_argument("--src", help="graspnet: dataset root; scannet/replica: frames export; images: folder")
+    pr.add_argument(
+        "--src",
+        help="graspnet: dataset root; scannet: .sens or export; replica: export; images: folder",
+    )
     pr.add_argument("--gt-mesh")
     pr.add_argument("--gt-poses", help="COLMAP model of GT cameras (images)")
     pr.add_argument("--poses", help="images: COLMAP model (PINHOLE) of the input cameras, e.g. from robot kinematics")

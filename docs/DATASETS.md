@@ -47,12 +47,12 @@ done < configs/splits/graspnet_test.txt
 
 ## ScanNet v2 (real RGB, real poses)
 
-Needs the ScanNet terms of use (scan-net.org). Export each scan with the
-official SensReader (`color/`, `pose/`, `intrinsic/intrinsic_color.txt`) and
-keep `<scan>_vh_clean_2.ply`.
+Needs the signed ScanNet terms of use (scan-net.org). Download `<scan>.sens` and
+`<scan>_vh_clean_2.ply` of every scan in `configs/splits/scannet_test.txt`. The
+`.sens` file is read directly; a SensReader export folder also works.
 
 ```bash
-candor prepare scannet --src <export>/scene0011_00 --gt-mesh <scans>/scene0011_00/scene0011_00_vh_clean_2.ply \
+candor prepare scannet --src <scans>/scene0011_00/scene0011_00.sens --gt-mesh <scans>/scene0011_00/scene0011_00_vh_clean_2.ply \
     --out data/scannet --name scene0011_00 --frame-step 10 --max-frames 300 --max-side 640
 ```
 

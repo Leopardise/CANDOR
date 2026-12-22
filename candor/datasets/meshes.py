@@ -15,6 +15,8 @@ Either way the GT mesh is written to ``gt/`` and never shown to a method.
 
 from __future__ import annotations
 
+import io
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -70,17 +72,48 @@ def camera_from_c2w(name: str, K: np.ndarray, c2w: np.ndarray, width: int, heigh
 # --------------------------------------------------------------------------- real frames
 
 
-def scannet_frames(src: Path, frame_step: int, max_frames: int):
-    """Frames from a ScanNet SensReader export: color/, pose/, intrinsic/intrinsic_color.txt."""
+def _read_sens(path: Path, frame_step: int):
+    """(name, K, c2w, encoded colour image) of every ``frame_step``-th frame of a ScanNet .sens file (version 4)."""
+    with open(path, "rb") as f:
+
+        def read(fmt: str):
+            fmt = "<" + fmt
+            return struct.unpack(fmt, f.read(struct.calcsize(fmt)))
+
+        if read("I")[0] != 4:
+            raise ValueError(f"{path}: not a version 4 .sens file")
+        f.seek(read("Q")[0], 1)  # sensor name
+        K = np.array(read("16f")).reshape(4, 4)[:3, :3]
+        f.seek(3 * 64, 1)  # colour extrinsics, depth intrinsics and extrinsics
+        color_codec = read("ii")[0]
+        if color_codec not in (1, 2):
+            raise ValueError(f"{path}: colour is not stored as PNG or JPEG (codec {color_codec})")
+        read("4If")  # image sizes, depth shift
+        for i in range(read("Q")[0]):
+            c2w = np.array(read("16f")).reshape(4, 4)
+            _, _, n_color, n_depth = read("4Q")
+            if i % frame_step == 0:
+                yield f"{i}.jpg", K, c2w, io.BytesIO(f.read(n_color))
+                f.seek(n_depth, 1)
+            else:
+                f.seek(n_color + n_depth, 1)
+
+
+def _read_export(src: Path, frame_step: int):
+    """The same from a SensReader export: color/, pose/, intrinsic/intrinsic_color.txt."""
     K = np.loadtxt(src / "intrinsic" / "intrinsic_color.txt")[:3, :3]
-    colors = sorted((src / "color").glob("*.jpg"), key=lambda p: int(p.stem))
+    for path in sorted((src / "color").glob("*.jpg"), key=lambda p: int(p.stem))[::frame_step]:
+        yield path.name, K, np.loadtxt(src / "pose" / f"{path.stem}.txt"), path
+
+
+def scannet_frames(src: Path, frame_step: int, max_frames: int):
+    """RGB frames and poses of a ScanNet scan, from its .sens file or a SensReader export of it."""
     used = 0
-    for path in colors[::frame_step]:
-        c2w = np.loadtxt(src / "pose" / f"{path.stem}.txt")
+    for name, K, c2w, image in (_read_sens if src.is_file() else _read_export)(src, frame_step):
         if not np.all(np.isfinite(c2w)):
             continue  # ScanNet marks tracking failures with -inf poses
-        rgb = load_image(path)
-        yield camera_from_c2w(path.name, K, c2w, rgb.shape[1], rgb.shape[0]), rgb
+        rgb = load_image(image)
+        yield camera_from_c2w(name, K, c2w, rgb.shape[1], rgb.shape[0]), rgb
         used += 1
         if max_frames and used >= max_frames:
             return
