@@ -290,6 +290,7 @@ def stage_estimators(run: SceneRun) -> None:
                 if name == "bayesrays":
                     if run.force:
                         (out / "unc.npy").unlink(missing_ok=True)
+                        shutil.rmtree(out / "model", ignore_errors=True)  # otherwise its checkpoint is reused
                     estimators.write_nerfstudio_dataset(cams, inp.images_dir, out / "ns")
                     for m in methods:
                         np.save(out / f"query_{m}.npy", estimators.bayesrays_queries(run.mesh(m), cams))

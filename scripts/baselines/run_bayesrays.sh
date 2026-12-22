@@ -13,12 +13,16 @@ export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1  # reloads its own checkpoint, which i
 CONFIG="$OUT/model/candor/nerfacto/main/config.yml"
 cd "$OUT"
 if [[ ! -f "$OUT/unc.npy" ]]; then
-  # Poses are given and already normalised: no pose optimisation, re-orientation or re-scaling.
-  "$BIN/ns-train" nerfacto --data "$OUT/ns" --output-dir "$OUT/model" --experiment-name candor --timestamp main \
-    --vis tensorboard --max-num-iterations "${CANDOR_BAYESRAYS_ITERS:-30000}" \
-    --pipeline.datamanager.camera-optimizer.mode off \
-    nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False \
-    --downscale-factor 1 --eval-mode all
-  "$PY" -m bayesrays.scripts.uncertainty --load-config "$CONFIG" --output-path "$OUT/unc.npy" --lod 8
+  # A finished training of the same length is reused, so that a crash in the next step does not repeat it.
+  if [[ ! -f "$(dirname "$CONFIG")/nerfstudio_models/$(printf 'step-%09d.ckpt' $((${CANDOR_BAYESRAYS_ITERS:-30000} - 1)))" ]]; then
+    # Poses are given and already normalised: no pose optimisation, re-orientation or re-scaling.
+    "$BIN/ns-train" nerfacto --data "$OUT/ns" --output-dir "$OUT/model" --experiment-name candor --timestamp main \
+      --vis tensorboard --max-num-iterations "${CANDOR_BAYESRAYS_ITERS:-30000}" \
+      --pipeline.datamanager.camera-optimizer.mode off \
+      nerfstudio-data --orientation-method none --center-method none --auto-scale-poses False \
+      --downscale-factor 1 --eval-mode all
+  fi
+  # Outside CUDA MPS, so that a GPU fault here cannot stop other running jobs.
+  env -u CUDA_MPS_PIPE_DIRECTORY -u CUDA_MPS_LOG_DIRECTORY "$PY" -m bayesrays.scripts.uncertainty --load-config "$CONFIG" --output-path "$OUT/unc.npy" --lod 8
 fi
 "$PY" "$REPO_ROOT/scripts/baselines/bayesrays_query.py" --config "$CONFIG" --hessian "$OUT/unc.npy" --out "$OUT"
