@@ -1,8 +1,0 @@
-{
-  "method": "2dgs_official",
-  "repo": "https://github.com/hbb1/2d-gaussian-splatting",
-  "scene": "replica_room_1",
-  "iterations": 7000,
-  "mesh": "/data1/avilasha2/real2sim/outputs/baselines_compare/methods/2dgs/replica_room_1/mesh.ply",
-  "n_triangles": 694840
-}

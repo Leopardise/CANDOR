@@ -1,0 +1,12 @@
+# Calibration split: certificate weights and threshold are fit here only (candor calibrate).
+# Generate with: candor prepare synthetic --out data/synthetic --n 10 --seed 0
+synth_000
+synth_001
+synth_002
+synth_003
+synth_004
+synth_005
+synth_006
+synth_007
+synth_008
+synth_009

@@ -1,26 +1,106 @@
-# Dataset licensing notice
+# Datasets
 
-CANDOR's benchmark is built on three third-party datasets. None of their raw
-or derived data (RGB frames, sparse/dense COLMAP models, ground-truth meshes)
-is redistributed in this repository -- only the scripts that regenerate the
-identical multi-view input we used, and the resulting numeric
-metrics/figures.
+No dataset content is redistributed here. `candor prepare` converts a local
+copy into the scene format below. Ground truth is written to `gt/`, which no
+method can read (`candor/methods/base.py`).
 
-| Dataset | Used for | Access | License / terms |
-|---|---|---|---|
-| ScanNet | 30 scenes, main benchmark | [scan-net.org](http://www.scan-net.org/) (registration + data agreement required) | Redistribution of raw/derived scans is prohibited by the ScanNet Terms of Use. |
-| Replica | 10 scenes, main benchmark | [github.com/facebookresearch/Replica-Dataset](https://github.com/facebookresearch/Replica-Dataset) | Distributed by Meta/FAIR under its own license; see upstream repo. |
-| ETH3D | 15 scenes, real-capture extension (supplementary) | [eth3d.net](https://www.eth3d.net/) | Available for research use; see ETH3D's terms for redistribution limits. |
+```
+<scene>/
+  scene.json        dataset, gravity up, evaluation threshold, source, frame list
+  images/           RGB inputs (the only thing every method reconstructs from)
+  input_poses/      COLMAP text model of the input cameras (no 3D points)
+  gt/mesh.ply       ground-truth mesh (evaluation only)
+  gt/poses/         GT cameras, for the `observed` label (evaluation only)
+  work/             everything the pipeline writes
+```
 
-To reproduce our exact input for a scene:
+## Synthetic tabletop (calibration and controlled tests)
 
-1. Obtain the official dataset per the links above and agree to its terms.
-2. Point `scripts/baselines/00_prepare_datasets.py` (ScanNet/Replica) or
-   `scripts/baselines/00b_colmap_eth3d.sh` (ETH3D) at your local copy.
-3. Run the corresponding `00_prepare_*` script to regenerate the posed RGB
-   views + COLMAP sparse model + GT mesh exactly as used in
-   `outputs/baselines_compare/`.
+```bash
+candor prepare synthetic --out data/synthetic --n 10 --seed 0      # calibration: synth_000..009
+candor prepare synthetic --out data/synthetic --n 40 --seed 100    # test: synth_100..139
+candor prepare synthetic --out data/synthetic120 --n 40 --seed 100 --yaw-span 120   # coverage ablation
+```
 
-If you only need the *numbers* (not to rerun the pipeline), everything we
-report is already in `outputs/baselines_compare/{E0_RESULTS.md,compare/TABLE.md}`
-and `experiments/paper/paper.tex` -- no dataset download required.
+Each scene has 3–6 objects on a ground plane: boxes, upright and lying
+cylinders, spheres, and always at least one thin plate. All are textured and
+rendered at 640×480 from 48 views on a partial orbit (240° by default). Each
+scene also stores a MuJoCo description of its objects for the lift test. The
+generator is deterministic in the seed. τ = 5 mm.
+
+## GraspNet-1Billion (real RGB tabletops, real poses)
+
+Download the test scenes and `models/` from graspnet.net (its terms apply) and
+keep the official layout `<root>/scenes/scene_XXXX/realsense/` and
+`<root>/models/XXX/nontextured.ply`.
+
+```bash
+while read -r s; do
+  candor prepare graspnet --src <root> --name "$s" --out data/graspnet
+done < configs/splits/graspnet_test.txt
+```
+
+- 30 scenes, ten from each official test split. Every 4th RealSense colour image
+  (64 views). The depth images are never read.
+- GT is the scanned object models at their annotated poses on the table plane,
+  so its accuracy is limited by those annotations. τ = 5 mm.
+
+## ScanNet v2 (real RGB, real poses)
+
+Needs the signed ScanNet terms of use (scan-net.org). Download `<scan>.sens` and
+`<scan>_vh_clean_2.ply` of every scan in `configs/splits/scannet_test.txt`. The
+`.sens` file is read directly; a SensReader export folder also works.
+
+```bash
+candor prepare scannet --src <scans>/scene0011_00/scene0011_00.sens --gt-mesh <scans>/scene0011_00/scene0011_00_vh_clean_2.ply \
+    --out data/scannet --name scene0011_00 --frame-step 10 --max-frames 300 --max-side 640
+```
+
+- Every 10th frame is used (300 at most), resized to a 640-px long side.
+  Frames with invalid (−inf) poses are skipped.
+- ScanNet meshes are gravity-aligned with +z up; override with `--up`.
+- τ = 5 cm.
+- The test split, `configs/splits/scannet_test.txt`, has 30 distinct rooms
+  from the official validation list; check the names against your copy.
+- The GT mesh is a depth-fusion reconstruction from a *different* sensor than
+  the RGB inputs. It has holes, so `completeness` and `recall` are
+  conservative, and labels near holes are noisy. The paper says so.
+
+## Replica (GT-rendered frames)
+
+Needs the Replica dataset (github.com/facebookresearch/Replica-Dataset;
+licence there). Replica has no captured RGB sequence for the full meshes, so
+frames are rendered from the GT mesh's colours. Cameras stand at eye height in
+open space, spread over the whole floor, and look around in eight directions:
+
+```bash
+candor prepare replica --render --gt-mesh <replica>/room_0/mesh.ply --out data/replica --name room_0 --n-views 200
+```
+
+The NICE-SLAM Replica sequences (`results/frame*.jpg`, `traj.txt`) can be used
+instead, without `--render`. Rendered frames are photometrically ideal, so
+Replica results are an upper bound for MVS and are reported separately from
+ScanNet.
+
+## Your own photos / ETH3D
+
+```bash
+candor prepare images --src <folder of jpgs> --out data/own --name mug --up 0,0,1 [--gt-mesh ... --gt-poses ...]
+candor run data/own --protocol sfm --methods candor
+```
+
+If the cameras are known (e.g. a wrist camera with hand-eye calibration), pass
+them with `--poses <COLMAP model>` and use the default protocol. Otherwise the
+scene must run under `--protocol sfm`. Without a GT
+mesh, only GT-free outputs are produced: certificate statistics, the split,
+grasps and runtime.
+
+## Licences
+
+| Dataset | Terms | Redistribution |
+|---|---|---|
+| ScanNet v2 | ScanNet Terms of Use (registration) | not allowed; nothing is redistributed |
+| GraspNet-1Billion | see graspnet.net | not redistributed |
+| Replica | Replica licence (see the repository) | not redistributed |
+| ETH3D | ETH3D terms | not redistributed |
+| Synthetic | generated by this code (MIT) | free |

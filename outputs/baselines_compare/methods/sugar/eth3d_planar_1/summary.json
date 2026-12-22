@@ -1,7 +1,0 @@
-{
-  "method": "sugar_official",
-  "repo": "https://github.com/Anttwo/sugar",
-  "scene": "eth3d_planar_1",
-  "mesh": "/data1/avilasha2/real2sim/outputs/baselines_compare/methods/sugar/eth3d_planar_1/mesh.ply",
-  "ok": true
-}
