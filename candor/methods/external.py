@@ -11,8 +11,9 @@ same pixels and the same poses. The script must leave a triangle mesh at
 writes ``OUT_DIR/mesh.ply``.
 
 TripoSR is a single-image generative model whose output lives in its own
-canonical frame. It is placed in the scene by a scaled ICP against the shared
-SfM points (method inputs only; never against the GT mesh). It is a negative control and excluded from headline numbers.
+canonical frame. It is placed in the scene against the shared SfM points: scale
+from the ratio of the RMS spreads, then rigid ICP (method inputs only; never
+against the GT mesh). It is a negative control and excluded from headline numbers.
 """
 
 from __future__ import annotations
@@ -127,7 +128,11 @@ def _cube_rotations() -> list[np.ndarray]:
 
 
 def align_scaled_icp(src: np.ndarray, dst: np.ndarray, max_iter: int = 60) -> tuple[np.ndarray, dict]:
-    """Similarity transform taking ``src`` points onto ``dst`` (24 rotation hypotheses + scaled ICP)."""
+    """Similarity transform taking ``src`` points onto ``dst`` (24 rotation hypotheses + ICP).
+
+    The scale is the ratio of the two RMS spreads and stays fixed: ICP that may also change the
+    scale shrinks ``src`` towards a point, where every point has a near neighbour in ``dst``.
+    """
     import open3d as o3d
 
     reg = o3d.pipelines.registration
@@ -146,7 +151,7 @@ def align_scaled_icp(src: np.ndarray, dst: np.ndarray, max_iter: int = 60) -> tu
             p_dst,
             0.2 * sd,
             T0,
-            reg.TransformationEstimationPointToPoint(with_scaling=True),
+            reg.TransformationEstimationPointToPoint(with_scaling=False),
             reg.ICPConvergenceCriteria(max_iteration=max_iter),
         )
         if (res.fitness, -res.inlier_rmse) > (best["fitness"], -best["rmse"]):

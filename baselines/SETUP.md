@@ -48,7 +48,7 @@ starts from. No baseline sees `gt/`, and none is initialised from GT points.
 |---|---|---|
 | 2DGS | `run_2dgs.sh`: `train.py`, then `render.py` (TSDF fusion) | `fuse_post.ply` (else `fuse.ply`) |
 | SuGaR | `run_sugar.sh`: `train_full_pipeline.py` with the regulariser and refinement time above | refined `.obj` |
-| TripoSR | `run_triposr.sh`: `run.py` on the middle input image | `mesh.obj`, then placed by scaled ICP against the SfM points seen in that image |
+| TripoSR | `run_triposr.sh`: `run.py` on the middle input image | `mesh.obj`, then placed against the SfM points seen in that image (scale from the RMS spreads, then rigid ICP) |
 
 2DGS's README recommends `--depth_ratio 1` for bounded scenes and 0 for
 unbounded ones. The pipeline sets it from `bounded` in `scene.json`: 1 for

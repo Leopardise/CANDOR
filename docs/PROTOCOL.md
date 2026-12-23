@@ -26,8 +26,9 @@ are aggregated. The code is the reference: section names point to it.
   images like the others. 2DGS uses depth ratio 1 on tabletops and 0 in rooms, as
   its README recommends. Settings are logged per run (`scripts/baselines/`).
 * **TripoSR** is a single-image generative model: it is the negative control.
-  Its mesh is placed by scaled ICP against the shared SfM points seen in its
-  input image, never against GT. It appears in `per_scene.csv` and
+  Its mesh is placed against the shared SfM points seen in its input image,
+  never against GT: the scale is the ratio of the two RMS spreads, then rigid ICP
+  is started from 24 rotations. (ICP that may also change the scale shrinks the mesh.) It appears in `per_scene.csv` and
   `summary.csv` but in no headline table or comparison.
 * **Mesh orientation.** Methods differ in face winding. Every mesh is globally
   oriented once with the input cameras only (`grasp.orient_outward`).

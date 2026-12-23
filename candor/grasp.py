@@ -239,7 +239,10 @@ def orient_outward(mesh: TriMesh, camera_centers: np.ndarray, n_probe: int = 500
         return mesh
     rng = np.random.default_rng(0)
     areas = mesh.face_areas()
-    fi = rng.choice(mesh.n_faces, min(n_probe, mesh.n_faces), replace=False, p=areas / areas.sum())
+    n_probe = min(n_probe, np.count_nonzero(areas))  # zero-area faces cannot be drawn
+    if n_probe == 0:
+        return mesh
+    fi = rng.choice(mesh.n_faces, n_probe, replace=False, p=areas / areas.sum())
     c, n = mesh.face_centers()[fi], mesh.face_normals()[fi]
     _, cam_idx = cKDTree(camera_centers).query(c)
     origin = camera_centers[cam_idx]
