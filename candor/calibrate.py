@@ -120,7 +120,7 @@ def _evaluate(d: dict, weights: tuple, tau: float) -> dict:
 
 
 def calibrate(
-    scenes: list[Scene], out: str | Path, target_precision: float = 0.9, step: float = 0.1, loso: bool = True
+    scenes: list[Scene], out: str | Path, target_precision: float = 0.95, step: float = 0.1, loso: bool = True
 ) -> dict:
     data = load_calibration_data(scenes)
     weights, pooled_ap = fit_weights(data, step)

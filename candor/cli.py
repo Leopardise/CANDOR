@@ -226,7 +226,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("scenes")
     c.add_argument("--split", required=True)
     c.add_argument("--out", required=True)
-    c.add_argument("--target-precision", type=float, default=0.9)
+    c.add_argument("--target-precision", type=float, default=0.95)
     c.add_argument("--step", type=float, default=0.1)
     c.add_argument("--no-loso", action="store_true")
     c.set_defaults(func=cmd_calibrate)

@@ -55,7 +55,7 @@ are aggregated. The code is the reference: section names point to it.
   calibration split only (disjoint seeds from the test split). The fit
   maximises AP against the *accurate* label with w_s + w_d + w_n = 1 (AP ignores
   the scale), picks τ as the lowest positive threshold
-  with pooled precision ≥ 0.9, and reports leave-one-scene-out results and an
+  with pooled precision ≥ 0.95, and reports leave-one-scene-out results and an
   isotonic map. The defaults (0.45, 0.35, 0.15, 0.20; τ = 0.45) are the
   submission's values and are used only when no calibration file is given.
 * Split (`split.py`). `collision_mode = "subset"`: M_c is exactly the certified
